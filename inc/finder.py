@@ -67,7 +67,7 @@ class finder:
         print(f"[*] Querying crt.sh for subdomains of: {domain}...")
 
         try:
-            response = requests.get(lookup_url, timeout=15)
+            response = requests.get(lookup_url, timeout=35)
             response.raise_for_status()  # Raise an HTTPError for bad responses (4xx or 5xx)
 
             json_data = response.json()

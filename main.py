@@ -16,9 +16,9 @@ def setup_paths():
         # The script is running from a regular Python environment
         base_path = os.path.dirname(os.path.abspath(__file__))
 
-    inc_path = os.path.join(base_path, 'inc')
-    if inc_path not in sys.path:
-        sys.path.insert(0, inc_path)
+    Inc_path = os.path.join(base_path, 'inc')
+    if Inc_path not in sys.path:
+        sys.path.insert(0, Inc_path)
 
 
 # Call this function at the very beginning to ensure imports work
@@ -108,7 +108,7 @@ def create_main_menu():
             elif target_type == 'file':
                 file_path = input("Enter the path to the target list file: ").strip()
                 if file_path:
-                    args_list.extend(['-f', file_path])
+                    args_list.extend([file_path])
             else:
                 print("Invalid choice. Returning to main menu.")
                 continue
@@ -204,7 +204,7 @@ def create_main_menu():
             return 'enhanced_scanner', args_list
         elif choice == '9':
             target = input("Enter target URL for web vulnerability scan: ").strip()
-            return 'inc/webvulnerabilityscanner.py', target
+            return 'iinc/webvulnerabilityscanner.py', target
         else:
             print("\nExiting...")
             sys.exit(0)
@@ -252,7 +252,6 @@ def run_script(script_name, args_list):
         elif script_name == 'scanner':
             parser = argparse.ArgumentParser()
             parser.add_argument("target", nargs='?', help="The target hostname or URL to scan.")
-            parser.add_argument("-f", "--file", help="Path to a file containing a list of target URLs/IPs to scan.")
             parser.add_argument("--full-port-scan", action="store_true")
             parser.add_argument("-o", "--output", default="scan_results")
             parser.add_argument("--resume", action="store_true")
@@ -261,8 +260,8 @@ def run_script(script_name, args_list):
             parser.add_argument("--batch-size", type=int, default=50)
             parsed_args = parser.parse_args(args_list)
 
-            if parsed_args.file:
-                with open(parsed_args.file, 'r', encoding='utf-8') as f:
+            if os.path.isfile(parsed_args.target):
+                with open(parsed_args.target, 'r', encoding='utf-8') as f:
                     targets = [line.strip() for line in f if line.strip()]
 
                 # Process targets from file
@@ -279,7 +278,7 @@ def run_script(script_name, args_list):
                     )
 
                     # The resolve method handles both regular hosts and wildcards by calling scan()
-                    scanner_instance.resolve(target)
+                    scanner_instance._resolve(target)
 
             elif parsed_args.target:
                 # Process single target
@@ -292,7 +291,7 @@ def run_script(script_name, args_list):
                     output_dir=parsed_args.output,
                     cve_db_path=parsed_args.cve_db
                 )
-                scanner_instance.resolve(parsed_args.target)
+                scanner_instance._resolve(target)
             else:
                 print("Error: You must provide either a single target or a file with targets.")
 
