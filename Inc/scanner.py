@@ -1,10 +1,15 @@
 # inc/scanner.py (Main Orchestrator)
-from typing import Any
+from typing import Any, List
 import argparse
 import os
 import re
 from urllib.parse import urlparse, urljoin
 from tqdm import tqdm
+import json
+import requests
+import subprocess
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import sys
 
 # Corrected relative imports for the modules within the 'inc' package
 import utils
@@ -23,240 +28,207 @@ class scanner:
         self.results = {}
         self.is_valid_target = True
 
+        self.common_dirs = [
+            'admin', 'administrator', 'wp-admin', 'wp-content', 'wp-includes',
+            'login', 'dashboard', 'panel', 'control', 'cpanel', 'phpmyadmin',
+            'backup', 'backups', 'old', 'test', 'dev', 'staging', 'api',
+            'uploads', 'files', 'images', 'css', 'js', 'assets', 'static',
+            'config', 'conf', 'configuration', 'settings', 'setup',
+            'robots.txt', 'sitemap.xml', '.htaccess', '.env', 'web.config'
+        ]
+
         # Initialize sub-components
         self.port_scanner = port_scanner.port_scanner(self.hostname, all_ports)
         self.vuln_checker = vulnerability_checks.vulnerability_checks(self.hostname)
-        self.cve_checker = cve_checker.cvs_checker(cve_db_path)
+        self.cve_checker = cve_checker.cve_checker(cve_db_path)
         self.report_generator = report_generator.report_generator(output_dir)
-
-        # Initial hostname validation: This uses Utils.resolve_hostname
-        parsed_url = urlparse(self.hostname)
-        host_to_check = parsed_url.hostname if parsed_url.hostname else self.hostname
-        if not utils.utils.resolve_hostname(host_to_check):
-            tqdm.write(f"[-] Invalid or unresolvable target hostname: {self.hostname}. Skipping scan for this target.")
-            self.is_valid_target = False
-
-        if utils.utils.subdomains:
-            for subdomain in tqdm(utils.utils.subdomains, desc="Scanning subdomains"):
-                if utils.utils.resolve_hostname(subdomain):
-                    self.hostname = utils.utils.normalize_url(subdomain)
-                    self.scan()
 
     def resolve(self, host: str) -> bool:
         """
-        Resolves a hostname, handling wildcards and recursively scanning subdomains.
-        This is where the logic for unresolvable hosts leading to subdomain scans is.
+        Resolves a hostname.
         """
         try:
-            if utils.utils.is_wildcard(host):
-                wildcard_targets = set()
-                f = finder()  # Use the assumed finder class
-                base = utils.utils.sanitize_domain(host)
-                wildcard_targets.add(base)
-                for domain in tqdm(wildcard_targets, desc="Checking wildcard targets"):
-                    subs = f.find_subdomains(domain)
-                    if subs:
-                        for sub in tqdm(subs, desc="Checking subdomains"):
-                            # Create a new scanner instance for each subdomain
-                            # Pass the same all_ports, output_dir, cve_db_path to the sub-scanner
-                            sub_scanner = vulnerability_checks.vulnerability_checks(
-                                sub, self.port_scanner.all_ports, self.output_dir, self.cve_checker.cve_db_path
-                            )
-                            tqdm.write(f"[*] Checking subdomain: {sub_scanner.hostname}")
-                            # The initial validation in sub_scanner's __init__ will use Utils.resolve_hostname
-                            if sub_scanner.is_valid_target:
-                                tqdm.write(f"[*] Subdomain found: {sub_scanner.hostname} scanning target")
-                                sub_scanner.scan()  # Recursively call scan for each subdomain
-                            else:
-                                tqdm.write(f"[-] Skipping unresolvable subdomain: {sub_scanner.hostname}")
-                        return True  # Indicate that subdomains were processed
-                    else:
-                        tqdm.write(f"[-] No subdomains found for wildcard target: {domain}")
-                        return False
-            else:
-                host = utils.utils.sanitize_domain(host)
-                self.hostname = utils.utils.normalize_url(host)  # Update self.hostname to the sanitized one
-                # This call to Utils.resolve_hostname is the simple check
-                return utils.utils.resolve_hostname(host)
-        except Exception as e:  # Catch broader exceptions for resolution issues
+            host = utils.utils.sanitize_domain(host)
+            self.hostname = utils.utils.normalize_url(host)
+            if not utils.utils.resolve_hostname(host):
+                tqdm.write(
+                    f"[-] Invalid or unresolvable target hostname: {self.hostname}. Skipping scan for this target.")
+                return False
+            return True
+        except Exception as e:
             tqdm.write(f"[-] Error resolving {host}: {e}")
             return False
 
     def scan(self):
-        """Orchestrates the full vulnerability scan."""
-        if not self.is_valid_target:
-            return
-
-        tqdm.write(f"\n--- Starting scan for {self.hostname} ---")
-        self.results['target'] = self.hostname
+        """
+        Orchestrates the full scan process.
+        """
+        tqdm.write(f"\n[*] Starting full scan for {self.hostname}")
         self.results['timestamp'] = utils.utils.get_current_time()
 
+        # Step 1: Detect technologies
+        tqdm.write("[*] Step 1: Detecting technologies...")
+        self.results['detected_technologies'] = self.vuln_checker.detect_technologies()
 
-        # Step 1: Port Scanning
-        self.port_scanner.hostname = self.hostname
+        # Step 2: Port Scan
+        tqdm.write("[*] Step 2: Running port scan...")
         self.results['open_ports'] = self.port_scanner.scan_ports()
+        tqdm.write(f"[+] Open ports found: {self.results.get('open_ports')}")
 
-        # Step 2: XSS Scan
-        self.vuln_checker.hostname = self.hostname
-        self.results['xss_scan'] = self.vuln_checker.scan_xss()
+        # Step 3: CVE Lookup
+        tqdm.write("[*] Step 3: Checking for CVE vulnerabilities...")
+        self.results['cve_vulnerabilities'] = self.cve_checker.check_cves(
+            self.hostname, self.results['detected_technologies']
+        )
+        tqdm.write(f"[+] Found {len(self.results['cve_vulnerabilities'])} CVE vulnerabilities.")
 
-        # Step 3: SQL Injection Scan
-        self.results['sql_injection_scan'] = self.vuln_checker.scan_sql_injection()
+        # Step 4: Common Web Vulnerabilities & Security Headers
+        tqdm.write("[*] Step 4: Checking for common web vulnerabilities...")
+        self.results['common_vulnerabilities'] = self.vuln_checker.run_all_checks()
+        tqdm.write("[+] Common vulnerability checks completed.")
 
-        # Step 4: Common Vulnerabilities (Admin panels, sensitive files, missing security.txt)
-        self.results['common_vulnerabilities'] = self.vuln_checker.check_common_vulnerabilities()
+        # Step 5: Directory Enumeration
+        tqdm.write("[*] Step 5: Starting directory enumeration...")
+        self.results['directories'] = self.enumerate_directories()
+        tqdm.write(f"[+] Found {len(self.results['directories'])} directories/files.")
 
-        # Step 5: Security Headers Analysis (now includes HTTP OPTIONS)
-        self.results['security_headers'] = self.vuln_checker.check_headers()
-
-        # Step 6: DNS Records Check
-        self.results['dns_records'] = self.cve_checker.check_dns_records(
-            urlparse(self.hostname).hostname or self.hostname)
-
-        # Step 7: Technology Detection and CVE/EOL Checks
-        detected_techs = set()
-
-        # Get the main page content for further analysis
-        main_page_response = utils.utils.perform_http_request(self.hostname)
-        main_page_text = main_page_response.text if main_page_response else ""
-
-        # Detect technologies from HTTP Headers
-        if main_page_response:
-            server_header = main_page_response.headers.get("Server", "")
-            if server_header:
-                detected_techs.add(server_header.strip())
-            powered_by = main_page_response.headers.get("X-Powered-By", "")
-            if powered_by:
-                detected_techs.add(powered_by.strip())
-
-            # HTML content analysis for WordPress, Joomla, etc.
-            html_content = main_page_text.lower()
-            if "wp-content" in html_content or "wordpress" in html_content:
-                match = re.search(r"wordpress (\d+\.\d+(\.\d+)?)", html_content)
-                version = match.group(1) if match else "*"
-                detected_techs.add(f"WordPress {version}")
-            if "joomla" in html_content:
-                match = re.search(r"joomla!?\s*v?(\d+\.\d+(\.\d+)?)", html_content)
-                version = match.group(1) if match else "*"
-                detected_techs.add(f"Joomla {version}")
-
-        # Detect PHP version from /phpinfo.php
-        phpinfo_response = utils.utils.perform_http_request(urljoin(self.hostname, "/phpinfo.php"))
-        if phpinfo_response and "phpinfo()" in phpinfo_response.text.lower():
-            match = re.search(r"PHP Version (\d+\.\d+\.\d+)", phpinfo_response.text)
-            if match:
-                detected_techs.add(f"PHP {match.group(1)}")
-
-        # Detect technologies from error pages
-        error_page_response = utils.utils.perform_http_request(urljoin(self.hostname, "/this-page-should-not-exist"))
-        if error_page_response and error_page_response.status_code in (404, 500):
-            error_page_text = error_page_response.text.lower()
-            if "apache" in error_page_text:
-                match = re.search(r"apache\s+(\d+\.\d+\.\d+)", error_page_text)
-                if match: detected_techs.add(f"Apache {match.group(1)}")
-            if "nginx" in error_page_text:
-                match = re.search(r"nginx\s+(\d+\.\d+\.\d+)", error_page_text)
-                if match: detected_techs.add(f"nginx {match.group(1)}")
-            if "php" in error_page_text:
-                match = re.search(r"php\s+(\d+\.\d+\.\d+)", error_page_text)
-                if match: detected_techs.add(f"PHP {match.group(1)}")
-
-        cve_results = self.cve_checker.check_cves_for_techs(detected_techs, self.results['open_ports'], self.hostname)
-        self.results['cve_vulnerabilities'] = cve_results["cve_vulnerabilities"]
-        self.results['eol_warnings'] = cve_results["eol_warnings"]
-        self.results['exposed_services'] = cve_results["exposed_services"]
-        self.results['detected_technologies'] = cve_results["detected_technologies"]
-
-        # Step 8: File Upload Form Detection
-        if main_page_text:
-            self.results['file_upload_forms'] = self.vuln_checker._check_file_upload_forms(main_page_text)
-        else:
-            self.results['file_upload_forms'] = []
-            tqdm.write("[-] Could not retrieve main page content to check for file upload forms.")
-
-        # Step 9: Email Address Exposure
-        if main_page_text:
-            self.results['email_exposure'] = self.vuln_checker._check_email_exposure(main_page_text)
-        else:
-            self.results['email_exposure'] = []
-            tqdm.write("[-] Could not retrieve main page content to check for email exposure.")
-
+        # Step 6: Save results
+        tqdm.write("[*] Step 6: Generating report...")
         self.report_generator.save_results(self.hostname, self.results)
-        tqdm.write(f"--- Scan for {self.hostname} completed ---")
-        return self.results
+        tqdm.write(f"[+] Scan report saved for {self.hostname}")
+
+    def enumerate_directories(self):
+        """Enumerate web directories and files"""
+        tqdm.write(f"[*] Starting directory enumeration for {self.hostname}")
+        found_dirs = []
+
+        def check_directory(directory):
+            url = urljoin(self.hostname, directory)
+            try:
+                response = requests.get(url, timeout=10, allow_redirects=False)
+                if response.status_code in [200, 301, 302, 403]:
+                    return {'url': url, 'status_code': response.status_code}
+            except requests.RequestException:
+                pass
+            return None
+
+        with ThreadPoolExecutor(max_workers=50) as executor:
+            future_to_dir = {executor.submit(check_directory, d): d for d in self.common_dirs}
+            for future in tqdm(as_completed(future_to_dir), total=len(self.common_dirs), desc="Checking directories"):
+                result = future.result()
+                if result:
+                    found_dirs.append(result)
+        return found_dirs
 
 
-# Main execution logic
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description="Web Vulnerability Scanner")
-    parser.add_argument("target", nargs='?', help="The target hostname or URL to scan.")
-    parser.add_argument("-f", "--file", help="Path to a file containing a list of target URLs to scan.")
-    parser.add_argument("--full-port-scan", action="store_true", help="Perform a full port scan (1-65535).")
-    parser.add_argument("-o", "--output", default="scan_results",
-                        help="Output directory for scan results (default: scan_results).")
-    parser.add_argument("-r", "--resume", action="store_true",
-                        help="Resume scan from where it left off (skips already existing result files).")
-    parser.add_argument("--cve-db", default="nvdcve-1.1-2025.json", help="Path to the gzipped CVE database JSON file.")
+def batch_scan(targets: List[str], full_port_scan: bool, output_dir: str, cve_db_path: str, threads: int):
+    """
+    Performs a batch scan on a list of targets using a thread pool.
+    """
+    tqdm.write(f"\n[*] Starting batch scan on {len(targets)} targets with {threads} threads...")
+
+    scan_results = {}
+
+    def scan_target(target):
+        """Worker function to scan a single target."""
+        try:
+            # Create a new scanner instance for each target to avoid state issues
+            s = scanner(hostname=target, all_ports=full_port_scan, output_dir=output_dir, cve_db_path=cve_db_path)
+            # Validate hostname before starting the scan
+            if s.resolve(target):
+                s.scan()
+                return target, s.results
+            else:
+                return target, {"error": "Invalid or unresolvable target"}
+        except Exception as e:
+            tqdm.write(f"[-] An error occurred while scanning {target}: {e}")
+            return target, {"error": str(e)}
+
+    with ThreadPoolExecutor(max_workers=threads) as executor:
+        future_to_target = {executor.submit(scan_target, target): target for target in targets}
+        for future in tqdm(as_completed(future_to_target), total=len(targets), desc="Batch Scanning"):
+            target, results = future.result()
+            scan_results[target] = results
+
+    return scan_results
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Vulnerability Scanner and Orchestrator")
+    parser.add_argument("target", nargs='?', default=None,
+                        help="The target URL or wildcard domain to scan (e.g., example.com or *.example.com)")
+    parser.add_argument("-f", "--file", help="File containing a list of targets (one per line) for batch scanning.")
+    parser.add_argument("-o", "--output", default="scan_results", help="Output directory for scan results")
+    parser.add_argument("-t", "--threads", type=int, default=10,
+                        help="Number of threads for batch scanning (only with -f)")
+    parser.add_argument("--full-port-scan", action="store_true", help="Perform a full port scan (1-65535)")
+    parser.add_argument("--cve-db", default="nvdcve-1.1-2025.json", help="Path to CVE database JSON file")
 
     args = parser.parse_args()
 
-    if not args.target and not args.file:
-        parser.print_help()
-        print("\nError: Please provide either a target URL or a file containing target URLs.")
-        exit(1)
-
     if args.file:
-        if not os.path.exists(args.file):
-            print(f"[-] Error: Target file '{args.file}' not found.")
-            exit(1)
+        # Run batch scan
+        tqdm.write(f"[*] Reading targets from {args.file}...")
+        try:
+            with open(args.file, 'r') as f:
+                targets = [line.strip() for line in f.readlines() if line.strip()]
+            if not targets:
+                tqdm.write("[-] The specified file is empty. Exiting.")
+                return
 
-        with open(args.file, 'r', encoding="utf-8", errors="ignore") as f:
-            targets = [line.strip() for line in f if line.strip()]
+            # The batch_scan function will handle all scanning
+            batch_scan(targets, args.full_port_scan, args.output, args.cve_db, args.threads)
 
-        if not targets:
-            print(f"[-] No targets found in file '{args.file}'.")
-            exit(1)
+        except FileNotFoundError:
+            tqdm.write(f"[-] Error: Target file '{args.file}' not found.")
+        except Exception as e:
+            tqdm.write(f"[-] An error occurred during batch scan: {e}")
 
-        print(f"[*] Scanning {len(targets)} targets from '{args.file}'...")
-        for i, target_url_from_file in enumerate(tqdm(targets, desc="Overall File Scan Progress", unit="target")):
-            tqdm.write(f"\n--- Processing target {i + 1}/{len(targets)}: {target_url_from_file} ---\n")
+    elif args.target:
+        # Determine if the target is a wildcard
+        if utils.utils.is_wildcard(args.target):
+            print(f"[*] Detected wildcard target: {args.target}. Starting subdomain discovery...")
 
-            # Instantiate scanner for each target in file
-            scan = scanner(target_url_from_file, args.full_port_scan, args.output, args.cve_db)
+            # Remove the wildcard prefix for the finder tool
+            domain_to_find = args.target.lstrip('*.').lstrip('http://').lstrip('https://').strip('/')
 
-            # The resolve method of the scanner handles wildcard/subdomain resolution
-            # and recursive scanning of those subdomains.
-            # It also internally uses Utils.resolve_hostname for basic resolution.
-            if not scan.resolve(target_url_from_file):
-                tqdm.write(f"[-] Skipping unresolvable target from file: {target_url_from_file}")
-                continue
+            try:
+                subdomain_finder = finder.finder()
+                found_subdomains = subdomain_finder.find_subdomains(domain_to_find)
 
-            # Check for resume
-            parsed = urlparse(target_url_from_file)
-            netloc = parsed.netloc or parsed.path
-            safe_name = re.sub(r'[^a-zA-Z0-9_.-]', '_', netloc)
-            safe_name = safe_name[:200] if len(safe_name) > 200 else safe_name
-            result_path = os.path.join(args.output, f"scan_results_{safe_name}.json")
+                if not found_subdomains:
+                    print(f"[!] No subdomains found for {args.target}. Exiting.")
+                    return
 
-            if args.resume and os.path.exists(result_path):
-                tqdm.write(f"[>] Skipping {target_url_from_file}, already scanned (result file exists).")
-                continue
+                print(f"[+] Found {len(found_subdomains)} subdomains. Starting scans...")
 
-            scan.scan()
-    else:
-        # Scan a single target
-        scan = scanner(args.target, args.full_port_scan, args.output, args.cve_db)
-        # For a single target, resolve it first. If it's a wildcard, it will trigger recursive scans.
-        if scan.resolve(args.target):
-            # If resolve returns True, it means either the target was resolved directly,
-            # or it was a wildcard and its subdomains were handled recursively.
-            # For a non-wildcard, we proceed with the scan.
-            # For a wildcard, the recursive calls already initiated scans, so this might be redundant.
-            # A more robust way might be to have scanner.resolve() return the list of targets to scan,
-            # or for it to be solely responsible for initiating all scans for a given input.
-            # For now, let's keep it simple: if it's a direct target, scan it.
-            if not utils.utils.is_wildcard(args.target):
-                scan.scan()
+                for subdomain in tqdm(found_subdomains, desc="Scanning subdomains"):
+                    target_url = utils.utils.normalize_url(subdomain)
+                    print(f"\n[*] Starting scan for discovered subdomain: {target_url}")
+
+                    # Create a new scanner instance for the subdomain, passing along all args
+                    # Using explicit keyword arguments to avoid potential issues
+                    basic_scanner = scanner(hostname=target_url, all_ports=args.full_port_scan, output_dir=args.output,
+                                            cve_db_path=args.cve_db)
+                    if basic_scanner.resolve(target_url):
+                        basic_scanner.scan()
+                    else:
+                        print(f"[-] Skipping invalid subdomain: {target_url}")
+
+            except Exception as e:
+                print(f"[-] An error occurred during wildcard scan: {e}")
+
         else:
-            tqdm.write(f"[-] Failed to resolve or scan target: {args.target}")
+            # Standard single target scan
+            print(f"[*] Starting single target scan for: {args.target}")
+            # Using explicit keyword arguments to avoid potential issues
+            scan = scanner(hostname=args.target, all_ports=args.full_port_scan, output_dir=args.output,
+                           cve_db_path=args.cve_db)
+            if scan.resolve(args.target):
+                scan.scan()
+    else:
+        parser.print_help()
 
+
+if __name__ == "__main__":
+    main()

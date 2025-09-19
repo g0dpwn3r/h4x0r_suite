@@ -1,228 +1,189 @@
-import datetime
-import gzip
+# inc/cve_checker.py
 import json
-import utils
+import gzip
+import os
 import re
-from collections import defaultdict
+from typing import Dict, List, Set, Any
+from tqdm import tqdm
+import requests
 from urllib.parse import urlparse
 
-import dns.resolver
-from tqdm import tqdm
 
+class cve_checker:
+    def __init__(self, cve_db_path: str = "nvdcve-1.1-2025.json"):
+        self.cve_db_path = cve_db_path
+        self.cve_data = {}
+        self.load_cve_database()
 
-class cvs_checker:
-    def __init__(self, cve_db_path: str):
-        self.utils = utils.utils()
-        self.cve_db_path = None
-        self.cve_db = defaultdict(list)
-        self._load_cve_db(cve_db_path)
+    def load_cve_database(self):
+        """Load CVE database from NVD JSON file"""
+        if not os.path.exists(self.cve_db_path):
+            tqdm.write(f"[!] CVE database not found at {self.cve_db_path}")
+            tqdm.write("[*] Attempting to download NVD CVE database...")
+            if not self.download_cve_database():
+                tqdm.write("[!] Failed to download CVE database. CVE checks will be limited.")
+                return
 
-    def _load_cve_db(self, path: str):
-        """Loads the CVE database from a JSON or gzipped JSON file."""
         try:
-            if path.endswith('.gz'):
-                with gzip.open(path, 'rt', encoding='utf-8') as f:
+            tqdm.write(f"[*] Loading CVE database from {self.cve_db_path}...")
+
+            # Handle both gzipped and regular JSON files
+            if self.cve_db_path.endswith('.gz'):
+                with gzip.open(self.cve_db_path, 'rt', encoding='utf-8') as f:
                     data = json.load(f)
             else:
-                with open(path, 'r', encoding='utf-8') as f:
+                with open(self.cve_db_path, 'r', encoding='utf-8') as f:
                     data = json.load(f)
 
-            tqdm.write(f"[*] Loaded CVE database from {path}")
-            cve_items = data.get("CVE_Items", [])
-            self.cve_db = {}  # Reset to a fresh dictionary
-
-            # Load EOL data for PHP and MySQL from a predefined structure in the JSON
-            eol_data = data.get("EOL_Data", {})
-            self.cve_db["PHP_EOL"] = eol_data.get("PHP_EOL_VERSIONS", {})
-            self.cve_db["MYSQL_EOL"] = eol_data.get("MYSQL_EOL_VERSIONS", {})
-
-            for item in tqdm(cve_items, desc="Checking CVE database", leave=False):
-                cve_id = item.get("cve", {}).get("CVE_data_meta", {}).get("ID", "")
-                description = item.get("cve", {}).get("description", {}).get("description_data", [{}])[0].get("value",
-                                                                                                              "")
-                nodes = item.get("configurations", {}).get("nodes", [])
-
-                for node in nodes:
-                    for match in node.get("cpe_match", []):
-                        cpe = match.get("cpe23Uri", "")
-                        parts = cpe.split(":")
-                        if len(parts) >= 6:
-                            vendor = parts[3]
-                            product = parts[4]
-                            version = parts[5]
-                            if vendor and product and version:
-                                product_key = product.replace("_", " ").title()
-                                key = f"{product_key} {version}"
-                                cve_entry = {"id": cve_id, "description": description}
-
-                                if key not in self.cve_db:
-                                    self.cve_db[key] = []
-                                self.cve_db[key].append(cve_entry)
-
-        except FileNotFoundError:
-            tqdm.write(f"[-] CVE database not found at {path}. CVE checks will be skipped.")
-            self.cve_db = {}
-        except json.JSONDecodeError as e:
-            tqdm.write(f"[-] Error decoding CVE database from {path}: {e}. CVE checks will be skipped.")
-            self.cve_db = {}
-        except Exception as e:
-            tqdm.write(
-                f"[-] An unexpected error occurred while loading CVE DB from {path}: {e}. CVE checks will be skipped.")
-            self.cve_db = {}
-
-    def check_php_eol(self, version_str: str) -> dict | None:
-        """Checks if a PHP version is End-of-Life."""
-        major_minor = '.'.join(version_str.split('.')[:2])
-        php_eol_data = self.cve_db.get("PHP_EOL")
-        if php_eol_data and major_minor in tqdm(php_eol_data, desc="Checking for PHP EOL", leave=False):
-            eol_info = php_eol_data[major_minor]
-            eol_date = datetime.datetime.strptime(eol_info["eol_date"], "%Y-%m-%d").date()
-            today = datetime.date.today()
-
-            if today > eol_date:
-                return {
-                    "version": version_str,
-                    "eol_date": eol_info["eol_date"],
-                    "latest_version": eol_info["latest_version"],
-                    "lts": eol_info["lts"],
-                    "release_date": eol_info["release_date"],
-                    "is_eol": True,
-                }
-        return None
-
-    def check_mysql_eol(self, version_str: str) -> dict | None:
-        """Checks if a MySQL version is End-of-Life."""
-        version_short = ".".join(version_str.split(".")[:2])
-        mysql_eol_data = self.cve_db.get("MYSQL_EOL")
-        if mysql_eol_data and version_short in mysql_eol_data:
-            eol_info = mysql_eol_data.get(version_short)
-            if eol_info and eol_info["eol_date"]:  # Ensure eol_date exists
-                eol_date = datetime.datetime.strptime(eol_info["eol_date"], "%Y-%m-%d").date()
-                if datetime.date.today() > eol_date:
-                    return {
-                        "version": version_str,
-                        "eol_date": eol_info["eol_date"],
-                        "latest_version": eol_info["latest_version"],
-                        "lts": eol_info["lts"],
-                        "risk_level": eol_info["risk_level"],
-                        "is_eol": True,
-                    }
-        return None
-
-    def check_dns_records(self, domain: str) -> dict:
-        """Checks various DNS record types for a domain."""
-        record_types = ['A', 'AAAA', 'MX', 'NS', 'CNAME', 'SOA', 'TXT', 'PTR', 'SRV', 'NAPTR']
-        dns_results = {}
-
-        for rtype in tqdm(record_types, desc="Checking DNS records", leave=False):
-            try:
-                answers = dns.resolver.resolve(domain, rtype)
-                dns_results[rtype] = [rdata.to_text().strip('"') for rdata in answers]
-            except (dns.resolver.NoAnswer, dns.resolver.NXDOMAIN, dns.resolver.NoNameservers):
-                dns_results[rtype] = []
-            except Exception as e:
-                dns_results[rtype] = [f"Error: {str(e)}"]
-
-        formatted_results = {}
-        for rtype, entries in dns_results.items():
-            if entries:
-                formatted_results[rtype] = "\n".join(entries)
+            # Parse NVD format
+            if 'CVE_Items' in data:
+                # Old NVD format
+                cve_items = data['CVE_Items']
+            elif 'vulnerabilities' in data:
+                # New NVD format (2.0)
+                cve_items = data['vulnerabilities']
             else:
-                formatted_results[rtype] = "No records found"
-        return formatted_results
+                tqdm.write("[!] Unknown CVE database format")
+                return
 
-    def check_cves_for_techs(self, detected_techs: set, open_ports: list, hostname: str) -> dict:
-        """Checks for known CVEs based on detected technologies and open ports."""
-        tqdm.write(f"[*] Checking for known CVEs based on detected technologies for {hostname}")
-        matched_cves = defaultdict(list)
-        eol_warnings = []
-        exposed_services = []
+            tqdm.write(f"[*] Processing {len(cve_items)} CVE entries...")
 
-        # Process technologies detected from HTTP headers, HTML, phpinfo etc.
-        for tech in tqdm(detected_techs, desc="Checking CVEs for technologies", leave=False):
-            tech_key = tech.replace("_", " ").title()  # Normalize for matching in cve_db
+            for item in tqdm(cve_items, desc="Loading CVEs"):
+                try:
+                    cve_id = None
+                    description = ""
+                    affected_products = set()
+                    cvss_score = 0.0
 
-            # Check for specific EOL for PHP
-            if tech.lower().startswith("php"):
-                php_version_match = re.search(r"(\d+\.\d+\.\d+)", tech)
-                if php_version_match:
-                    php_version = php_version_match.group(1)
-                    eol_data = self.check_php_eol(php_version)
-                    if eol_data and eol_data["is_eol"]:
-                        tqdm.write(f"[!] PHP version {php_version} is End-of-Life since {eol_data['eol_date']}")
-                        eol_warnings.append({
-                            "technology": "PHP",
-                            "version": php_version,
-                            "eol_date": eol_data["eol_date"],
-                            "latest_version": eol_data["latest_version"],
-                            "message": f"PHP {php_version} reached EOL on {eol_data['eol_date']}. Latest release: {eol_data['latest_version']}. LTS: {eol_data['lts']}"
-                        })
+                    # Check for 'cve' key and 'id' within it to handle malformed entries
+                    if 'cve' in item and 'id' in item['cve']:
+                        # This handles the new NVD format (2.0)
+                        cve_id = item['cve']['id']
+                        description = ""
+                        if 'descriptions' in item['cve']:
+                            for desc in item['cve']['descriptions']:
+                                if desc.get('lang') == 'en':
+                                    description = desc.get('value', '')
+                                    break
 
-            # Check general CVEs for detected tech
-            for db_key in self.cve_db:
-                if tech_key.lower() in db_key.lower():
-                    matched_cves[db_key].extend(self.cve_db[db_key])
+                        if 'configurations' in item['cve']:
+                            for config in item['cve']['configurations']:
+                                if 'nodes' in config:
+                                    for node in config['nodes']:
+                                        if 'cpeMatch' in node:
+                                            for cpe in node['cpeMatch']:
+                                                if cpe.get('vulnerable', True):
+                                                    cpe_uri = cpe.get('criteria', '')
+                                                    affected_products.add(cpe_uri)
 
-        # Process network services on open ports
-        host_only = urlparse(hostname).hostname or hostname
-        for port in open_ports:
-            service = self.utils.PORT_SERVICE_MAP.get(port)
-            if not service:
-                continue
+                        if 'metrics' in item['cve']:
+                            metrics = item['cve']['metrics']
+                            if 'cvssMetricV31' in metrics and metrics['cvssMetricV31']:
+                                cvss_score = metrics['cvssMetricV31'][0]['cvssData']['baseScore']
+                            elif 'cvssMetricV30' in metrics and metrics['cvssMetricV30']:
+                                cvss_score = metrics['cvssMetricV30'][0]['cvssData']['baseScore']
+                            elif 'cvssMetricV2' in metrics and metrics['cvssMetricV2']:
+                                cvss_score = metrics['cvssMetricV2'][0]['cvssData']['baseScore']
 
-            banner = self.utils.grab_banner(host_only, port)
-            tech_id = service
-            version_info = ""
+                    elif 'cve' in item and 'CVE_data_meta' in item['cve'] and 'ID' in item['cve']['CVE_data_meta']:
+                        # This handles the old NVD format
+                        cve_id = item['cve']['CVE_data_meta']['ID']
+                        description = ""
+                        if 'description' in item['cve'] and 'description_data' in item['cve']['description']:
+                            for desc in item['cve']['description']['description_data']:
+                                if desc.get('lang') == 'en':
+                                    description = desc.get('value', '')
+                                    break
+                        if 'configurations' in item and 'nodes' in item['configurations']:
+                            for node in item['configurations']['nodes']:
+                                if 'cpe_match' in node:
+                                    for cpe in node['cpe_match']:
+                                        if cpe.get('vulnerable', True):
+                                            affected_products.add(cpe.get('cpe23Uri', ''))
 
-            if banner:
-                # Attempt to extract version from banner
-                match = re.search(rf"{service}\D*([\d.a-zA-Z\-]+)" , banner, re.IGNORECASE)
-                if match:
-                    version_info = match.group(1)
-                    tech_id = f"{service} {version_info}"
-                else:
-                    tqdm.write(f"[!] Could not parse version from banner for {service} on port {port}: {banner}")
+                        if 'impact' in item and 'baseMetricV3' in item['impact']:
+                            cvss_score = item['impact']['baseMetricV3']['cvssV3']['baseScore']
+                        elif 'impact' in item and 'baseMetricV2' in item['impact']:
+                            cvss_score = item['impact']['baseMetricV2']['cvssV2']['baseScore']
 
-            tqdm.write(f"[+] Detected network service on port {port}: {tech_id}")
-            detected_techs.add(tech_id)  # Add to overall detected_techs for CVE matching
+                    if cve_id:
+                        self.cve_data[cve_id] = {
+                            "description": description,
+                            "affected_products": list(affected_products),
+                            "cvss_score": cvss_score
+                        }
+                    else:
+                        tqdm.write(f"[!] Malformed CVE entry, skipping: {item.keys()}")
 
-            # Check for specific EOL for MySQL/MariaDB
-            if service.lower() in ("mysql", "mariadb") and version_info:
-                eol_result = self.check_mysql_eol(version_info)
-                if eol_result and eol_result["is_eol"]:
+                except KeyError as ke:
                     tqdm.write(
-                        f"[!] EOL detected for MySQL version {eol_result['version']}. End-of-life date: {eol_result['eol_date']}")
-                    eol_warnings.append({
-                        "technology": "MySQL",
-                        "version": eol_result["version"],
-                        "eol_date": eol_result["eol_date"],
-                        "risk_level": eol_result["risk_level"],
-                        "details": f"MySQL version {eol_result['version']} reached end-of-life on {eol_result['eol_date']}. Latest version: {eol_result['latest_version']}",
-                    })
+                        f"[!] Malformed CVE entry, skipping. Missing key: {ke}. Entry: {item.get('cve', {}).get('id', 'N/A')}")
+                except Exception as e:
+                    tqdm.write(f"[!] An unexpected error occurred while parsing a CVE: {e}")
 
-            # Log exposed services
-            exposed_services.append({
-                "service": service,
-                "port": port,
-                "banner": banner,
-                "risk_level": "Informational",  # Default, can be upgraded based on service
-                "description": f"{service} service exposed on port {port}. Banner: {banner.strip() if banner else 'No banner'}"
-            })
+            tqdm.write(f"[+] Loaded {len(self.cve_data)} CVE entries successfully")
 
-        cve_vulnerabilities = []
-        for tech_name, cves in matched_cves.items():
-            tqdm.write(f"[!] Found CVEs for: {tech_name}")
-            for cve in cves:
-                tqdm.write(f"    - {cve['id']}: {cve['description']}")
-                cve_vulnerabilities.append({
-                    "technology": tech_name,
-                    "id": cve["id"],
-                    "description": cve["description"]
+        except json.JSONDecodeError as jde:
+            tqdm.write(f"[!] Error decoding JSON from file {self.cve_db_path}: {jde}")
+        except FileNotFoundError:
+            tqdm.write(f"[!] CVE database file not found at {self.cve_db_path}")
+        except Exception as e:
+            tqdm.write(f"[!] An error occurred during database loading: {e}")
+
+    def download_cve_database(self) -> bool:
+        """Download latest NVD CVE database from NIST"""
+        url = "https://nvd.nist.gov/feeds/json/cve/1.1/nvdcve-1.1-recent.json.gz"
+        try:
+            response = requests.get(url, stream=True)
+            response.raise_for_status()
+
+            os.makedirs(os.path.dirname(self.cve_db_path), exist_ok=True)
+
+            with open(self.cve_db_path, 'wb') as f:
+                with tqdm(
+                        unit="B", unit_scale=True, unit_divisor=1024, miniters=1,
+                        desc=f"Downloading {url.split('/')[-1]}", total=int(response.headers.get('content-length', 0))
+                ) as t:
+                    for chunk in response.iter_content(chunk_size=8192):
+                        f.write(chunk)
+                        t.update(len(chunk))
+            return True
+        except requests.exceptions.RequestException as e:
+            tqdm.write(f"[!] Download failed: {e}")
+            return False
+
+    def check_cves(self, hostname: str, detected_technologies: List[str]) -> List[Dict[str, Any]]:
+        """
+        Check for CVEs related to the target hostname and detected technologies.
+
+        :param hostname: The target URL/hostname
+        :param detected_technologies: A list of technologies detected on the target.
+        :return: A list of dictionaries, each representing a found CVE.
+        """
+        if not self.cve_data:
+            tqdm.write("[!] CVE database is not loaded. Cannot perform checks.")
+            return []
+
+        found_cves = []
+        parsed_url = urlparse(hostname)
+        hostname_for_search = parsed_url.hostname or hostname.replace('http://', '').replace('https://', '')
+
+        # Combine hostname with detected technologies for a broader search scope
+        search_terms = {hostname_for_search.lower()}
+        search_terms.update(set(t.lower() for t in detected_technologies))
+
+        tqdm.write(f"[*] Searching for CVEs related to: {', '.join(search_terms)}")
+
+        for cve_id, cve_info in tqdm(self.cve_data.items(), desc="Searching CVEs"):
+            # Check if any of the search terms are present in the CVE's info
+            if any(term in cve_info['description'].lower() for term in search_terms) or \
+                    any(any(term in p.lower() for term in search_terms) for p in cve_info['affected_products']):
+                found_cves.append({
+                    "cve_id": cve_id,
+                    "description": cve_info['description'],
+                    "cvss_score": cve_info['cvss_score'],
+                    "affected_products": cve_info['affected_products']
                 })
 
-        return {
-            "cve_vulnerabilities": cve_vulnerabilities,
-            "eol_warnings": eol_warnings,
-            "exposed_services": exposed_services,
-            "detected_technologies": list(detected_techs)
-        }
+        tqdm.write(f"[+] Found {len(found_cves)} potential CVEs.")
+        return sorted(found_cves, key=lambda x: x['cvss_score'], reverse=True)

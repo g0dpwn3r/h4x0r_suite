@@ -1,0 +1,30 @@
+[external-service-interaction] [http] [info] https://facebook.com
+[missing-sri] [http] [info] https://www.facebook.com/ ["https://static.xx.fbcdn.net/rsrc.php/v4/yR/r/qgupeQf5aKM.js","https://static.xx.fbcdn.net/rsrc.php/v5/yV/l/0,cross/WkhTyDh7Ooy.css","https://static.xx.fbcdn.net/rsrc.php/v5/ym/l/0,cross/kqjIsdY5uRa.css","https://static.xx.fbcdn.net/rsrc.php/v5/yg/l/0,cross/XxSY6ltYtKW.css","https://static.xx.fbcdn.net/rsrc.php/v5/yY/l/0,cross/TJqpEd8eb4j.css","https://static.xx.fbcdn.net/rsrc.php/v5/yq/l/0,cross/J0cpjW6D-0n.css"]
+[deprecated-tls:tls_1.1] [ssl] [info] facebook.com:443 ["tls11"]
+[deprecated-tls:tls_1.0] [ssl] [info] facebook.com:443 ["tls10"]
+[tls-version] [ssl] [info] facebook.com:443 ["tls10"]
+[tls-version] [ssl] [info] facebook.com:443 ["tls11"]
+[tls-version] [ssl] [info] facebook.com:443 ["tls12"]
+[tls-version] [ssl] [info] facebook.com:443 ["tls13"]
+[weak-cipher-suites:tls-1.0] [ssl] [low] facebook.com:443 ["[tls10 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA]"]
+[weak-cipher-suites:tls-1.1] [ssl] [low] facebook.com:443 ["[tls11 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA]"]
+[form-detection] [http] [info] https://www.facebook.com/
+[robots-txt] [http] [info] https://facebook.com/robots.txt
+[rdap-whois:status] [http] [info] https://rdap.verisign.com/com/v1/domain/facebook.com ["client delete prohibited","client transfer prohibited","client update prohibited","server delete prohibited","server transfer prohibited","server update prohibited"]
+[rdap-whois:registrationDate] [http] [info] https://rdap.verisign.com/com/v1/domain/facebook.com ["1997-03-29T05:00:00Z"]
+[rdap-whois:lastChangeDate] [http] [info] https://rdap.verisign.com/com/v1/domain/facebook.com ["2025-04-23T19:08:37Z"]
+[rdap-whois:expirationDate] [http] [info] https://rdap.verisign.com/com/v1/domain/facebook.com ["2034-03-30T04:00:00Z"]
+[rdap-whois:nameServers] [http] [info] https://rdap.verisign.com/com/v1/domain/facebook.com ["D.NS.FACEBOOK.COM","A.NS.FACEBOOK.COM","B.NS.FACEBOOK.COM","C.NS.FACEBOOK.COM"]
+[rdap-whois:secureDNS] [http] [info] https://rdap.verisign.com/com/v1/domain/facebook.com ["false"]
+[robots-txt-endpoint] [http] [info] https://facebook.com/robots.txt
+[oidc-detect] [http] [info] https://facebook.com/.well-known/openid-configuration
+[security-txt] [http] [info] https://www.facebook.com/.well-known/security.txt ["https://www.facebook.com/whitehat/report/"]
+[caa-fingerprint] [dns] [info] facebook.com ["digicert.com; account=271b0beda0771d006aa3a6c11b05187d456d6c239b46cb5241196095b09c92af"]
+[dmarc-detect] [dns] [info] _dmarc.facebook.com [""v=DMARC1; p=reject; rua=mailto:a@dmarc.facebookmail.com; ruf=mailto:fb-dmarc@datafeeds.phishlabs.com; pct=100""]
+[spf-record-detect] [dns] [info] facebook.com ["v=spf1 redirect=_spf.facebook.com""]
+[mx-fingerprint] [dns] [info] facebook.com ["10 smtpin.vvv.facebook.com."]
+[txt-fingerprint] [dns] [info] facebook.com [""google-site-verification=sK6uY9x7eaMoEMfn3OILqwTFYgaNp4llmguKI-C3_iA"",""google-site-verification=A2WZWCNQHrGV_TWwKh6KHY90tY0SHZo_RnyMJoDaG0s"",""google-site-verification=wdH5DTJTc9AYNwVunSVFeK0hYDGUIEOGb-RReU6pJlY"",""v=spf1 redirect=_spf.facebook.com"",""zoom-domain-verification=4b2ef4e1-6dee-4483-9869-9bef353fd147""]
+[nameserver-fingerprint] [dns] [info] facebook.com ["b.ns.facebook.com.","d.ns.facebook.com.","a.ns.facebook.com.","c.ns.facebook.com."]
+[ssl-issuer] [ssl] [info] facebook.com:443 ["DigiCert Inc"]
+[ssl-dns-names] [ssl] [info] facebook.com:443 ["*.messenger.com","*.xx.fbcdn.net","*.xy.fbcdn.net","facebook.com","*.facebook.net","*.fbcdn.net","*.xz.fbcdn.net","messenger.com","*.facebook.com","*.fbsbx.com","*.m.facebook.com"]
+[wildcard-tls] [ssl] [info] facebook.com:443 ["CN: *.facebook.com","SAN: [*.facebook.com *.facebook.net *.fbcdn.net *.fbsbx.com *.m.facebook.com *.messenger.com *.xx.fbcdn.net *.xy.fbcdn.net *.xz.fbcdn.net facebook.com messenger.com]"]
