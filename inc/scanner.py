@@ -1,5 +1,5 @@
+#!/usr/bin/env python3
 # inc/scanner.py (Main Orchestrator)
-import socket
 from typing import Any, List
 import argparse
 import os
@@ -11,6 +11,7 @@ import requests
 import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import sys
+import socket
 
 # Corrected relative imports for the modules within the 'inc' package
 import utils
@@ -21,22 +22,15 @@ import report_generator
 import finder
 
 
-class scanner:
+class BsicScanner:
     def __init__(self, hostname: str, all_ports: bool = False, output_dir: str = "scan_results",
                  cve_db_path: str = "nvdcve-1.1-2025.json"):
         self.hostname = utils.utils.normalize_url(hostname)
         self.output_dir = output_dir
         self.results = {}
         self.is_valid_target = True
-
-        self.common_dirs = [
-            'admin', 'administrator', 'wp-admin', 'wp-content', 'wp-includes',
-            'login', 'dashboard', 'panel', 'control', 'cpanel', 'phpmyadmin',
-            'backup', 'backups', 'old', 'test', 'dev', 'staging', 'api',
-            'uploads', 'files', 'images', 'css', 'js', 'assets', 'static',
-            'config', 'conf', 'configuration', 'settings', 'setup',
-            'robots.txt', '.git', '.svn', '.hg', 'sitemap.xml', 'crossdomain.xml'
-        ]
+        self.all_ports = all_ports
+        self.cve_db_path = cve_db_path
 
     def _get_target_ip(self):
         """
@@ -45,6 +39,7 @@ class scanner:
         try:
             target_netloc = urlparse(self.hostname).netloc
             ip = socket.gethostbyname(target_netloc)
+            self.results['ip_address'] = ip
             return ip
         except (socket.gaierror, socket.timeout, UnicodeError) as e:
             tqdm.write(f"[-] Invalid target '{self.hostname}': {e}")
@@ -63,11 +58,14 @@ class scanner:
             json.dump(self.results, f, indent=4)
         tqdm.write(f"[+] Results saved to {filename}")
 
-    def _resolve(self, target):
+    def initialize_and_scan(self):
         """
-        Public method to resolve a target and check its validity.
+        Initializes the scanner by resolving the hostname and then runs the scan if valid.
         """
-        return self._get_target_ip() is not None
+        if not self._get_target_ip():
+            return
+
+        self.scan()
 
     def scan(self):
         """
@@ -80,13 +78,13 @@ class scanner:
         tqdm.write(f"[*] Starting full scan for: {self.hostname}")
 
         # Initialize and run modules
-        port_scanner_instance = port_scanner.port_scanner(self.hostname)
-        vuln_checker_instance = vulnerability_checks.vulnerability_checks(self.hostname)
+        port_scanner_instance = port_scanner.port_scanner(self.hostname, self.all_ports)
+        vuln_checker_instance = vulnerability_checks.vulnerability_checks(self.hostname, self.cve_db_path)
         cve_checker_instance = cve_checker.cve_checker(self.cve_db_path)
         report_generator_instance = report_generator.report_generator(self.output_dir)
 
         # Port scan
-        self.results['ports'] = port_scanner_instance.scan_common_ports()
+        self.results['ports'] = port_scanner_instance.scan_ports()
 
         # Technology detection
         self.results['technologies'] = vuln_checker_instance.detect_technologies()
@@ -96,13 +94,13 @@ class scanner:
 
         # CVE checking for detected technologies
         for tech in self.results.get('technologies', []):
-            cve_results = cve_checker_instance.check_cves_for_product(tech)
+            cve_results = cve_checker_instance.check_cves(self.hostname, tech)
             if cve_results:
                 self.results['cve_results'] = cve_results
-                break  # Only check the first one for simplicity
+                break
 
         # Report generation
-        report_generator_instance.generate_report(self.results)
+        report_generator_instance.save_results(self.hostname, self.results)
 
         tqdm.write("[+] Scan completed.")
         self._save_to_file()
@@ -126,7 +124,6 @@ def main_from_main(args):
             # Wildcard domains found in a file need to be handled separately
             if '*' in domain:
                 try:
-                    # Robustly extract the root domain, removing any prefixes and the wildcard
                     root_domain = domain.replace('*.', '').lstrip('http://').lstrip('https://').strip('/')
                     print(f"[*] Querying crt.sh for subdomains of: {root_domain}...")
 
@@ -142,24 +139,19 @@ def main_from_main(args):
                     for subdomain in tqdm(found_subdomains, desc="Scanning subdomains"):
                         target_url = utils.utils.normalize_url(subdomain)
                         print(f"\n[*] Starting scan for discovered subdomain: {target_url}")
-                        basic_scanner = scanner(target_url, args.full_port_scan, args.output, args.cve_db)
-                        if basic_scanner.resolve(target_url):
-                            basic_scanner.scan()
-                        else:
-                            print(f"[-] Skipping invalid subdomain: {target_url}")
+                        basic_scanner = BsicScanner(target_url, args.full_port_scan, args.output, args.cve_db)
+                        basic_scanner.initialize_and_scan()
                 except Exception as e:
                     print(f"[-] An error occurred during wildcard scan for {domain}: {e}")
             else:
                 # Standard single target from file
                 target_url = utils.utils.normalize_url(domain)
                 print(f"\n[*] Starting scan for: {target_url}")
-                basic_scanner = scanner(target_url, args.full_port_scan, args.output, args.cve_db)
-                if basic_scanner.resolve(target_url):
-                    basic_scanner.scan()
+                basic_scanner = BsicScanner(target_url, args.full_port_scan, args.output, args.cve_db)
+                basic_scanner.initialize_and_scan()
     # Check if it's a wildcard scan
     elif '*' in args.target:
         try:
-            # Robustly extract the root domain, removing any prefixes and the wildcard
             root_domain = args.target.replace('*.', '').lstrip('http://').lstrip('https://').strip('/')
             print(f"[*] Querying crt.sh for subdomains of: {root_domain}...")
 
@@ -176,14 +168,9 @@ def main_from_main(args):
                 target_url = utils.utils.normalize_url(subdomain)
                 print(f"\n[*] Starting scan for discovered subdomain: {target_url}")
 
-                # Create a new scanner instance for the subdomain, passing along all args
-                # Using explicit keyword arguments to avoid potential issues
-                basic_scanner = scanner(hostname=target_url, all_ports=args.full_port_scan, output_dir=args.output,
+                basic_scanner = BsicScanner(hostname=target_url, all_ports=args.full_port_scan, output_dir=args.output,
                                         cve_db_path=args.cve_db)
-                if basic_scanner.resolve(target_url):
-                    basic_scanner.scan()
-                else:
-                    print(f"[-] Skipping invalid subdomain: {target_url}")
+                basic_scanner.initialize_and_scan()
 
         except Exception as e:
             print(f"[-] An error occurred during wildcard scan: {e}")
@@ -191,11 +178,9 @@ def main_from_main(args):
     else:
         # Standard single target scan
         print(f"[*] Starting single target scan for: {args.target}")
-        # Using explicit keyword arguments to avoid potential issues
-        scan = scanner(hostname=args.target, all_ports=args.full_port_scan, output_dir=args.output,
+        scan = BsicScanner(hostname=args.target, all_ports=args.full_port_scan, output_dir=args.output,
                        cve_db_path=args.cve_db)
-        if scan.resolve(args.target):
-            scan.scan()
+        scan.initialize_and_scan()
 
     print("\n[+] All scans completed.")
 
