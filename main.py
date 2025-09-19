@@ -2,7 +2,6 @@ import os
 import sys
 import shlex
 import argparse
-from urllib.parse import urlparse
 
 
 # Check if the script is running inside a PyInstaller bundle
@@ -132,12 +131,12 @@ def create_main_menu():
         "1. Web Scraper",
         "2. Vulnerability Scanner (Basic)",
         "3. Enhanced Vulnerability Scanner",
-        "4. Hacker Tools",
-        "5. Whois Lookup Tool",
+        "4. Whois lookup",
+        "5. Start a Shell",
         "6. Subdomain Finder",
-        "7. Web Directory Buster",
-        "8. File Encryptor/Decryptor (Hidder)",
-        "9. Passive Subdomain Enumeration"
+        "7. Shodan scraper",
+        "8. Zoomeye scaper",
+        "9. Hidder tools"
     ]
     for option in menu_options:
         print(f"  {option}")
@@ -156,7 +155,7 @@ def create_main_menu():
                 target = input("Enter the URL to scrape: >? ")
                 scraper = HackerTools()
                 scraper.scrape_links(target)
-                create_main_menu()
+                scraper.display_results()
 
             elif choice == 2:
                 print("\n[*] Starting Basic Vulnerability Scanner...")
@@ -177,47 +176,51 @@ def create_main_menu():
                 run_script("enhanced_scanner.py", args_list)
 
             elif choice == 4:
-                print("\n[*] Starting Hacker Tools...")
-                tool = HackerTools()
-                tool.run()
-                create_main_menu()
+                print("Lookup Tool")
+                print("Find whois info")
+                print("arguments are -t --target")
+                args_input = input("Enter arguments for the scanner: >? ")
+                args_list = shlex.split(args_input)
+                run_script("lookup.py", args_list)
 
             elif choice == 5:
-                print("\n[*] Starting Whois Lookup Tool...")
-                target = input("Enter the domain or IP address for Whois lookup: >? ")
-                lookup = WhoisLookupTool()
-                lookup.lookup(target)
-                create_main_menu()
+                print("Open a shell with me")
+                print("Arguments are -ip target address -p target port")
+                args_input = input("Enter arguments for the shell: >? ")
+                args_list = shlex.split(args_input)
+                run_script("shell.py", args_list)
 
             elif choice == 6:
                 print("\n[*] Starting Subdomain Finder...")
-                domain = input("Enter the root domain to find subdomains for: >? ")
-                finder_instance = finder.finder()
-                finder_instance.find_subdomains(domain)
-                create_main_menu()
+                print("The arguments are -d --domain <domainname>")
+                args_input = input("Enter arguments for the scanner: >? ")
+                args_list = shlex.split(args_input)
+                run_script("finder.py", args_list)
 
             elif choice == 7:
-                print("\n[*] Starting Web Directory Buster...")
-                target = input("Enter the URL to perform a directory scan on: >? ")
-                # The user's provided file has this as a direct call.
-                # To maintain functionality while providing the fix, this is left as-is.
-                EnhancedScanner(target).enumerate_directories()
-                create_main_menu()
+                print("Scrape shodan")
+                print("Arguments are -U --username <username> "
+                      "-P --password <password>"
+                      "-O --output <output file>"
+                      "-Q --query <search query>"
+                      "-D --debug <debug mode>")
+                args_input = input("Enter arguments for the scraper: >? ")
+                args_list = shlex.split(args_input)
+                run_script("shodan.py", args_list)
 
             elif choice == 8:
-                print("\n[*] Starting File Encryptor/Decryptor...")
-                mode = input("Enter mode (encrypt/decrypt): >? ")
-                file_path = input("Enter file path: >? ")
-                password = input("Enter password: >? ")
-                FileEncryptor.run(mode, file_path, password)
-                create_main_menu()
+                print("Scrape zoomeye")
+                print("Arguments are -q --query <query> -p --pages <pages> -o --output <output file> --no-headless")
+                args_input = input("Enter arguments for the scraper: >? ")
+                args_list = shlex.split(args_input)
+                run_script("zoomeye.py", args_list)
 
             elif choice == 9:
-                print("\n[*] Starting Passive Subdomain Enumeration...")
-                target = input("Enter the target wildcard domain (e.g., *.google.com): >? ")
-                extract_ips_with_selenium(target)
-                create_main_menu()
-
+                print("Hider hides your files and viruses")
+                print("file_path <file_path> output_loader <output file> -e --extension <file extension> --key <blowfishkey>")
+                args_input = input("Enter arguments for the scraper: >? ")
+                args_list = shlex.split(args_input)
+                run_script("hidder.py", args_list)
             else:
                 print("\n[!] Invalid choice. Please enter a number between 0 and 9.")
                 continue

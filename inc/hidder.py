@@ -4,8 +4,6 @@ from Crypto.Util.Padding import pad, unpad
 import base64
 import os
 import sys
-import tempfile
-import subprocess
 
 class FileEncryptor:
     def __init__(self, key: bytes):

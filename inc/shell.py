@@ -34,7 +34,7 @@ def parse_args():
         description="A tool that listens for a remote shell"
     )
 
-    parser.add_argument('-hi', '--host',
+    parser.add_argument('-ip', '--ip',
                         type=str,
                         required=True,
                         help="Host address for the shell to listen to"

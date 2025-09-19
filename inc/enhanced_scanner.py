@@ -4,10 +4,7 @@ Enhanced Vulnerability Scanner with Directory Enumeration and Nuclei Integration
 """
 
 import os
-import sys
 import subprocess
-import threading
-import time
 import json
 import requests
 from urllib.parse import urljoin, urlparse
@@ -22,7 +19,6 @@ from vulnerability_checks import vulnerability_checks
 from port_scanner import port_scanner
 from report_generator import report_generator
 from finder import finder
-from webvulnerabilityscanner import WebVulnerabilityScanner
 
 
 class EnhancedScanner:
@@ -30,11 +26,11 @@ class EnhancedScanner:
         self.target = target.rstrip('/')
         self.output_dir = output_dir
         self.threads = threads
+        self.cve_db_path = cve_db_path
         self.cve_checker = cve_checker(cve_db_path)
-        self.vuln_checker = vulnerability_checks(target)
+        self.vuln_checker = vulnerability_checks(target, cve_db_path)
         self.port_scanner = port_scanner(target)
         self.report_generator = report_generator(output_dir)
-        self.web_vuln_scanner = WebVulnerabilityScanner(self.target)
         self.common_dirs = [
             'admin', 'administrator', 'wp-admin', 'wp-content', 'wp-includes',
             'login', 'dashboard', 'panel', 'control', 'cpanel', 'phpmyadmin',
@@ -144,7 +140,8 @@ class EnhancedScanner:
         tqdm.write(f"[*] Starting full enhanced scan for: {self.target}")
 
         # Run port scan
-        self.results['ports'] = self.port_scanner.scan_common_ports()
+        for port in self.port_scanner.common_ports:
+            self.results['ports'].append(self.port_scanner.scan_port(port))
 
         # Run directory enumeration
         self.enumerate_directories()
@@ -152,16 +149,12 @@ class EnhancedScanner:
         # Run web vulnerability checks
         self.results.update(self.vuln_checker.run_all_checks())
 
-        # Run web vulnerability scanner (OWASP ZAP-like checks)
-        self.web_vuln_scanner.scan_and_report()
-        self.results['web_vulnerabilities'] = self.web_vuln_scanner.results
-
         # Run Nuclei scan
         self.run_nuclei_scan()
 
         # Generate the final report
         tqdm.write("[*] Generating enhanced report...")
-        self.report_generator.generate_enhanced_report(self.results)
+        self.report_generator.save_results(self.target, self.results)
         tqdm.write("[+] Report generated successfully.")
 
 
@@ -187,7 +180,7 @@ def main_from_main(args):
                     root_domain = domain.replace('*.', '').lstrip('http://').lstrip('https://').strip('/')
                     print(f"[*] Querying crt.sh for subdomains of: {root_domain}...")
 
-                    subdomain_finder = finder.finder()
+                    subdomain_finder = finder()
                     found_subdomains = subdomain_finder.find_subdomains(root_domain)
 
                     if not found_subdomains:
@@ -210,7 +203,7 @@ def main_from_main(args):
                     print(f"[-] An error occurred during wildcard scan for {domain}: {e}")
             else:
                 # Standard single target from file
-                target_url = utils.utils.normalize_url(domain)
+                target_url = utils().normalize_url(domain)
                 print(f"\n[*] Starting scan for: {target_url}")
                 enhanced_scanner = EnhancedScanner(target_url, args.output, args.threads, args.cve_db)
                 if args.dirs_only:
@@ -226,7 +219,7 @@ def main_from_main(args):
             root_domain = args.target.replace('*.', '').lstrip('http://').lstrip('https://').strip('/')
             print(f"[*] Querying crt.sh for subdomains of: {root_domain}...")
 
-            subdomain_finder = finder.finder()
+            subdomain_finder = finder()
             found_subdomains = subdomain_finder.find_subdomains(root_domain)
 
             if not found_subdomains:
