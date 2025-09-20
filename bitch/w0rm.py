@@ -1,14 +1,7 @@
-import argparse
-import nmap
-import paramiko
 import os
 import socket
 import subprocess
-from urllib.request import urlopen
-import urllib
 import time
-from ftplib import FTP
-import ftplib
 from shutil import copy2
 import win32api
 import netifaces

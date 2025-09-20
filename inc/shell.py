@@ -1,5 +1,6 @@
 import argparse
 import socket
+import sys
 
 class shell:
 
@@ -29,28 +30,37 @@ class shell:
             output = slave.recv(5000)
             print(output.decode())
 
-def parse_args():
+
+def main():
+    """
+    Main function to parse arguments and start the shell.
+    """
     parser = argparse.ArgumentParser(
         description="A tool that listens for a remote shell"
     )
-
     parser.add_argument('-ip', '--ip',
                         type=str,
                         required=True,
                         help="Host address for the shell to listen to"
-    )
-
+                        )
     parser.add_argument('-p', '--port',
                         type=int,
                         required=True,
                         help="Port number for the shell to listen to")
 
     args = parser.parse_args()
-    return args.host, args.port
+
+    # Check if arguments are correctly parsed.
+    # The 'Namespace' object will have 'ip' and 'port' attributes.
+    if hasattr(args, 'ip') and hasattr(args, 'port'):
+        shell_instance = shell(args.ip, args.port)
+        shell_instance.bind()
+    else:
+        print("[!] Failed to parse arguments. 'ip' or 'port' attributes missing.")
+        sys.exit(1)
+
 
 if __name__ == "__main__":
-    host, port = parse_args()
-    s = shell(host, port)
-    s.bind()
+    main()
 
 
