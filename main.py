@@ -2,7 +2,6 @@ import os
 import sys
 import shlex
 import argparse
-from importlib.abc import Finder
 
 
 # Check if the script is running inside a PyInstaller bundle
@@ -172,7 +171,7 @@ def create_main_menu():
 
     while True:
         try:
-            choice = input("\nEnter your choice (0-9): >? ")
+            choice = input("\nEnter your choice (0-7): >? ")
             choice = int(choice)
 
             if choice == 0:

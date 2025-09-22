@@ -2,8 +2,8 @@ import socket
 import subprocess
 
 slave = socket.socket()
-host = "172.24.41.46" # This should be the master's IP
-port = 80 # This should match the master's listening port
+host = "192.168.1.175" # This should be the master's IP
+port = 8080 # This should match the master's listening port
 slave.connect((host, port))
 
 while True:

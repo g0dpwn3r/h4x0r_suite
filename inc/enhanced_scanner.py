@@ -47,7 +47,8 @@ class EnhancedScanner:
             'open_redirects': [],
             'cors_misconfigurations': [],
             'subdomain_takeover': [],
-            'cve_results': {}
+            'cve_results': {},
+            'ports': []
         }
 
     def _resolve(self):
@@ -140,7 +141,7 @@ class EnhancedScanner:
         tqdm.write(f"[*] Starting full enhanced scan for: {self.target}")
 
         # Run port scan
-        for port in self.port_scanner.common_ports:
+        for port in self.port_scanner.scan_ports():
             self.results['ports'].append(self.port_scanner.scan_port(port))
 
         # Run directory enumeration
@@ -162,6 +163,15 @@ def main_from_main(args):
     """
     Main entry point for enhanced_scanner.py when called from main.py.
     """
+    parser = argparse.ArgumentParser(
+        description="Enhanced vulnerability scanner for a single target, a list of targets from a file, or a wildcard domain.")
+    parser.add_argument("target", help="The target URL or a wildcard domain")
+    parser.add_argument("-o", "--output", default="scan_results", help="Output directory")
+    parser.add_argument("-t", "--threads", type=int, default=10, help="Number of threads for directory enumeration")
+    parser.add_argument("--dirs-only", action="store_true", help="Only run directory enumeration")
+    parser.add_argument("--nuclei-only", action="store_true", help="Only run nuclei scan")
+    parser.add_argument("--cve-db", default="nvdcve-1.1-2025.json", help="Path to the CVE database JSON file.")
+    args = parser.parse_args(args)
     # Check if the target is a file
     if os.path.isfile(args.target):
         print(f"[*] Starting batch enhanced scan from file: {args.target}")

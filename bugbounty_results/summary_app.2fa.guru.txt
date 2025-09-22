@@ -1,0 +1,22 @@
+Vulnerability Scan Report for http://app.2fa.guru
+==================================================
+Scan Date: Unknown
+
+Open Ports: 
+
+CVE Vulnerabilities Found: 0
+
+Nuclei Vulnerabilities Found: 0
+
+OWASP Top 10 Vulnerabilities
+-------------------------
+XSS Vulnerabilities: None Found
+
+SQL Injection Vulnerabilities: None Found
+
+Security Headers Check:
+  [+] All expected headers are present.
+
+Detected Technologies: 
+
+Directories Found: 0

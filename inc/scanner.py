@@ -1,16 +1,10 @@
 #!/usr/bin/env python3
 # inc/scanner.py (Main Orchestrator)
-from typing import Any, List
 import argparse
 import os
-import re
 from urllib.parse import urlparse, urljoin
 from tqdm import tqdm
 import json
-import requests
-import subprocess
-from concurrent.futures import ThreadPoolExecutor, as_completed
-import sys
 import socket
 
 # Corrected relative imports for the modules within the 'inc' package
@@ -110,6 +104,12 @@ def main_from_main(args):
     """
     Main entry point for scanner.py when called from main.py.
     """
+    parser = argparse.ArgumentParser(description="Vulnerability Scanner")
+    parser.add_argument("target", help="The target URL or a wildcard domain")
+    parser.add_argument("--full-port-scan", action="store_true", help="Perform a full port scan on all 65535 ports")
+    parser.add_argument("-o", "--output", default="scan_results", help="Output directory")
+    parser.add_argument("--cve-db", default="nvdcve-1.1-2025.json", help="Path to the CVE database JSON file.")
+    args = parser.parse_args(args)
     # Check if the target is a file
     if os.path.isfile(args.target):
         print(f"[*] Starting batch scan from file: {args.target}")

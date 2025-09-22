@@ -1,0 +1,17 @@
+{
+  "ip_address": "2.16.106.15",
+  "ports": [
+    80,
+    443
+  ],
+  "technologies": [],
+  "target": "http://update-onprem.2d585.cdn.bitdefender.net",
+  "xss_vulnerabilities": [],
+  "sql_injection_vulnerabilities": [],
+  "directory_traversal_vulnerabilities": [],
+  "csrf_vulnerabilities": [],
+  "ssrf_vulnerabilities": [],
+  "open_redirects": [],
+  "cors_misconfigurations": [],
+  "subdomain_takeovers": []
+}
