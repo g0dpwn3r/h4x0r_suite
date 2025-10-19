@@ -44,7 +44,15 @@ class finder:
 
     @staticmethod
     def sanitize_domain(domain: str) -> str:
-        """Strips wildcard and ensures the domain is valid."""
+        """
+        Strips wildcard and ensures the domain is valid.
+
+        Args:
+            domain (str): The domain to sanitize.
+
+        Returns:
+            str: The sanitized domain.
+        """
         # Remove leading "*." if present
         if domain.startswith("*."):
             domain = domain[2:]

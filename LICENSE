@@ -1,0 +1,94 @@
+MIT License
+
+Copyright (c) 2024 H4x0r Suite Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+===============================================================================
+
+EDUCATIONAL AND LEGAL DISCLAIMER
+
+This software (H4x0r Suite) is provided STRICTLY FOR EDUCATIONAL AND RESEARCH PURPOSES ONLY.
+
+IMPORTANT WARNINGS:
+
+1. EDUCATIONAL PURPOSES ONLY: This toolkit is designed exclusively to help cybersecurity students,
+   professionals, and researchers learn about vulnerability assessment, ethical hacking techniques,
+   and defensive security strategies in a safe, controlled environment.
+
+2. NO ENDORSEMENT OF ILLEGAL ACTIVITIES: The authors, contributors, and maintainers of this project
+   do not endorse, encourage, or support any illegal activities, unauthorized access to computer
+   systems, or violation of any laws, regulations, or terms of service.
+
+3. USER RESPONSIBILITY: Users are solely responsible for ensuring their use of this software
+   complies with all applicable local, state, national, and international laws and regulations.
+   Users must obtain explicit written permission from system owners before performing any security
+   assessments or testing.
+
+4. LEGAL COMPLIANCE: Misuse of this tool may violate laws including but not limited to:
+   - Computer Fraud and Abuse Act (CFAA)
+   - Digital Millennium Copyright Act (DMCA)
+   - State and federal computer crime statutes
+   - International cybercrime laws
+   - Terms of service agreements
+
+5. ETHICAL GUIDELINES: Users must adhere to ethical hacking principles:
+   - Only test systems you own or have explicit permission to test
+   - Respect privacy and data protection laws
+   - Do not cause harm, disruption, or damage to any systems
+   - Report vulnerabilities responsibly through proper channels
+   - Use knowledge gained to improve security, not exploit it
+
+6. NO WARRANTY OF SECURITY: This software may contain vulnerabilities or may not detect all
+   security issues. It should not be relied upon as the sole means of security assessment.
+
+7. LIMITATION OF LIABILITY: The authors and contributors shall not be liable for any direct,
+   indirect, incidental, special, exemplary, or consequential damages (including, but not limited
+   to, procurement of substitute goods or services; loss of use, data, or profits; or business
+   interruption) however caused and on any theory of liability, whether in contract, strict
+   liability, or tort (including negligence or otherwise) arising in any way out of the use of
+   this software, even if advised of the possibility of such damage.
+
+8. INDEMNIFICATION: Users agree to indemnify and hold harmless the authors, contributors, and
+   maintainers from any claims, damages, losses, or legal actions arising from the use or misuse
+   of this software.
+
+===============================================================================
+
+RESPONSIBLE USE STATEMENT
+
+By using H4x0r Suite, you acknowledge that:
+
+- Cybersecurity knowledge should be used to protect and defend, never to harm
+- Ethical hacking requires permission, transparency, and responsibility
+- Learning about vulnerabilities helps improve overall security posture
+- This tool is a learning aid, not a weapon
+
+If you are unsure about the legality or ethics of any intended use, consult with legal counsel
+and cybersecurity professionals before proceeding.
+
+===============================================================================
+
+For questions about responsible use or ethical guidelines, please refer to:
+- OWASP (Open Web Application Security Project) guidelines
+- EC-Council Code of Ethics
+- Local cybersecurity laws and regulations
+- Professional cybersecurity certifications (CEH, OSCP, etc.)
+
+===============================================================================

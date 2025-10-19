@@ -78,6 +78,7 @@ def run_script(script_name, args_list):
             args = parser.parse_args(args_list)
             scraper = HackerTools()
             scraper.scrape_links(args.target)
+            scraper.display_results()
         elif script_name == "lookup.py":
             parser = argparse.ArgumentParser(description="Whois Lookup Tool")
             parser.add_argument("target", help="URL of domein om op te zoeken")
@@ -129,7 +130,9 @@ def run_script(script_name, args_list):
                     print("Invalid hex key format.")
                     sys.exit(1)
             else:
-                key = b"DefaultBlowfishKey123"  # 20 bytes
+                # Use random key for security
+                from Crypto.Random import get_random_bytes
+                key = get_random_bytes(16)
 
             if args.extension:
                 extension = args.extension.lstrip(".")

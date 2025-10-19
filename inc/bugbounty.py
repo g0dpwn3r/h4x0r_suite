@@ -3,13 +3,20 @@
 # Refactored by Gemini
 # Data extracted from Chaos (by ProjectDiscovery)
 
+"""
+Bug Bounty Data Extractor for H4x0r Suite.
+Extracts domain names and IP addresses from ProjectDiscovery's Chaos dataset.
+"""
+
 import argparse
 import os
 import requests
 import zipfile
-import ipaddress  # For potential IP validation/normalization (optional but good practice)
+import ipaddress
 from multiprocessing.pool import ThreadPool
-import shutil  # Added for cleanup
+import shutil
+
+import config
 
 
 class ChaosDataExtractor:
@@ -18,13 +25,21 @@ class ChaosDataExtractor:
     Downloads zip files, extracts text files, consolidates, and deduplicates the data.
     """
 
-    def __init__(self, output_directory='output', output_filename='all_targets.txt', processes=30):
-        self.output_directory = output_directory
-        self.output_filename = output_filename
-        self.processes = processes
+    def __init__(self, output_directory=None, output_filename=None, processes=None):
+        """
+        Initialize the Chaos data extractor.
+
+        Args:
+            output_directory (str): Directory to save extracted data
+            output_filename (str): Name of the output file
+            processes (int): Number of processes for parallel processing
+        """
+        self.output_directory = output_directory or config.Config.BUGBOUNTY_OUTPUT_DIR
+        self.output_filename = output_filename or 'all_targets.txt'
+        self.processes = processes or config.Config.BUGBOUNTY_PROCESSES
         self.chaos_index_url = 'https://chaos-data.projectdiscovery.io/index.json'
-        self.temp_zip_dir = 'temp_chaos_zips'  # Directory for temporary zip files
-        self.temp_txt_dir = 'temp_chaos_txts'  # Directory for temporary extracted text files
+        self.temp_zip_dir = 'temp_chaos_zips'
+        self.temp_txt_dir = 'temp_chaos_txts'
 
         self.headers = {
             'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/87.0.4280.88 Safari/537.36',
@@ -35,11 +50,22 @@ class ChaosDataExtractor:
         os.makedirs(self.temp_zip_dir, exist_ok=True)
         os.makedirs(self.temp_txt_dir, exist_ok=True)
 
-    def _download_url(self, url, save_path, chunk_size=128):
-        """Downloads a file from a given URL."""
+    def _download_url(self, url: str, save_path: str, chunk_size: int = None) -> bool:
+        """
+        Downloads a file from a given URL.
+
+        Args:
+            url (str): URL to download from
+            save_path (str): Path to save the file
+            chunk_size (int): Size of chunks to download
+
+        Returns:
+            bool: True if download successful, False otherwise
+        """
+        chunk_size = chunk_size or config.Config.DOWNLOAD_CHUNK_SIZE
         try:
-            r = requests.get(url, stream=True, headers=self.headers)
-            r.raise_for_status()  # Raise an HTTPError for bad responses (4xx or 5xx)
+            r = requests.get(url, stream=True, headers=self.headers, timeout=config.Config.REQUEST_TIMEOUT)
+            r.raise_for_status()
             with open(save_path, 'wb') as fd:
                 for chunk in r.iter_content(chunk_size=chunk_size):
                     fd.write(chunk)
@@ -104,7 +130,7 @@ class ChaosDataExtractor:
 
         for txt_file_path in all_txt_files:
             try:
-                with open(txt_file_path, 'r', encoding='utf-8', errors='ignore') as f:
+                with open(txt_file_path, 'r', encoding=config.Config.FILE_ENCODING, errors=config.Config.FILE_ERRORS) as f:
                     for line in f:
                         target = line.strip()
                         if not target:
@@ -126,7 +152,7 @@ class ChaosDataExtractor:
         os.makedirs(self.output_directory, exist_ok=True)
         output_path = os.path.join(self.output_directory, self.output_filename)
 
-        with open(output_path, 'w', encoding='utf-8') as out_file:
+        with open(output_path, 'w', encoding=config.Config.FILE_ENCODING) as out_file:
             for target in sorted(list(unique_targets)):  # Sort for consistent output
                 out_file.write(target + "\n")
 
@@ -151,8 +177,6 @@ class ChaosDataExtractor:
 
         print(f"[+] Found {len(chaos_data)} datasets. Starting parallel download and extraction...")
         # Use ThreadPool to download and extract zip files in parallel
-        # The map function will apply _zip_collect to each item in chaos_data
-        # and return a list of lists (extracted files from each zip)
         with ThreadPool(processes=self.processes) as pool:
             # Flatten the list of lists into a single list of all extracted .txt files
             all_extracted_files_paths = [
