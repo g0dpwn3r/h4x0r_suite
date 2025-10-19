@@ -18,13 +18,13 @@ import argparse
 from tqdm import tqdm
 import socket
 
-from cve_checker import CVEChecker
-from .utils import Utils
-from vulnerability_checks import VulnerabilityChecks
-from port_scanner import PortScanner
-from report_generator import ReportGenerator
-from finder import finder
 import config
+from .cve_checker import CVEChecker
+from .utils import Utils
+from .vulnerability_checks import VulnerabilityChecks
+from .port_scanner import PortScanner
+from .report_generator import ReportGenerator
+from .finder import finder
 
 
 class EnhancedScanner:
