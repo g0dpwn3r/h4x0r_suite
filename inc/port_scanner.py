@@ -4,7 +4,7 @@ from typing import List
 from tqdm import tqdm
 
 
-class port_scanner:
+class PortScanner:
     def __init__(self, hostname: str, all_ports: bool = False):
         self.hostname = hostname
         self.all_ports = all_ports

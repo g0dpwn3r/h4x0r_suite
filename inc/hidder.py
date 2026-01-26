@@ -88,16 +88,16 @@ if __name__ == "__main__":
             f.write(loader_code)
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Encrypt a file with Blowfish and generate a Python loader.")
+def add_arguments(parser: argparse.ArgumentParser):
+    """Adds file encryption tool arguments to the parser."""
     parser.add_argument("file_path", help="Path to the file to encrypt")
     parser.add_argument("output_loader", help="Path to output the Python loader script")
     parser.add_argument("-e", "--extension", help="File extension to use when extracting (e.g., exe, py, sh)",
                         required=False)
     parser.add_argument("--key", help="Blowfish key (hex string, max 56 bytes)", required=False)
 
-    args = parser.parse_args()
-
+def run(args: argparse.Namespace):
+    """Runs the file encryption tool."""
     if args.key:
         try:
             key = bytes.fromhex(args.key)
@@ -124,6 +124,12 @@ def main():
     except Exception as e:
         print(f"[!] An error occurred: {e}")
 
+def main():
+    """Main entry point for standalone execution."""
+    parser = argparse.ArgumentParser(description="Encrypt a file with Blowfish and generate a Python loader.")
+    add_arguments(parser)
+    args = parser.parse_args()
+    run(args)
 
 if __name__ == "__main__":
     main()

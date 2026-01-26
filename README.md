@@ -44,96 +44,87 @@ pip install -r requirements.txt
 
 ## Usage Guide
 
-### Running the Main Application
-Start the interactive menu system:
+The H4x0r Suite is a command-line application with multiple tools accessible as subcommands.
 
+### Getting Help
+To see the main help menu and a list of all available tools, run:
 ```bash
-python main.py
+python main.py -h
+```
+To get help for a specific tool, use the `-h` flag after the tool's name. For example:
+```bash
+python main.py scan -h
 ```
 
 ### Available Tools
 
-#### 1. Web Scraper
-Extract links and information from websites.
+##### 1. Web Scraper
+Extracts links from a given website.
 
 **Usage:**
 ```bash
-# From main menu: Select option 1
-Enter the URL to scrape: https://example.com
+python main.py scrape https://example.com
 ```
 
-#### 2. Basic Vulnerability Scanner
-Perform comprehensive security assessments including:
-- Port scanning
-- Technology detection
-- Vulnerability checks (XSS, SQLi, Directory Traversal)
-- CVE correlation
+##### 2. Basic Vulnerability Scanner
+Performs a security assessment, including port scanning, technology detection, and basic vulnerability checks.
 
 **Usage:**
 ```bash
-# From main menu: Select option 2
-Enter arguments for the scanner: https://example.com --full-port-scan --output results/
+python main.py scan https://example.com --full-port-scan
 ```
 
-**Command-line usage:**
-```bash
-python -m inc.scanner https://example.com --full-port-scan
-```
-
-#### 3. Enhanced Vulnerability Scanner
-Advanced scanning with directory enumeration and Nuclei integration.
+##### 3. Enhanced Vulnerability Scanner
+Runs an advanced scan with directory enumeration and Nuclei integration for deeper analysis.
 
 **Usage:**
 ```bash
-# From main menu: Select option 3
-Enter arguments for the scanner: https://example.com --threads 20 --nuclei-only
+python main.py escan https://example.com --threads 20
 ```
 
-**Command-line usage:**
-```bash
-python -m inc.enhanced_scanner https://example.com --dirs-only
-```
-
-#### 4. WHOIS Lookup
-Retrieve domain registration information.
+##### 4. WHOIS Lookup
+Retrieves domain registration information for a target.
 
 **Usage:**
 ```bash
-# From main menu: Select option 4
-Enter arguments for the scanner: -t example.com
+python main.py lookup example.com
 ```
 
-#### 5. Remote Shell Listener
-Set up a listening server for remote shell connections.
+##### 5. Remote Shell Listener
+Starts a listener to accept incoming reverse shell connections.
 
 **Usage:**
 ```bash
-# From main menu: Select option 5
-Arguments are -ip target_address -p target_port
-Enter arguments for the shell: -ip 0.0.0.0 -p 4444
+python main.py shell --ip 0.0.0.0 --port 4444
 ```
 
-#### 6. Subdomain Finder
-Discover subdomains using Certificate Transparency logs.
+##### 6. Subdomain Finder
+Discovers subdomains for a given domain using Certificate Transparency logs.
 
 **Usage:**
 ```bash
-# From main menu: Select option 6
-The arguments are -d --domain <domainname>
-Enter arguments for the scanner: -d example.com
+python main.py find --domain example.com
 ```
 
-#### 7. File Encryption Tool
-Encrypt files with Blowfish encryption and generate Python loaders.
+##### 7. File Encryption Tool
+Encrypts a file and generates a Python-based loader to decrypt and execute it.
 
 **Usage:**
 ```bash
-# From main menu: Select option 7
-file_path <file_path> output_loader <output_file> -e --extension <extension> --key <key>
-Enter arguments for the scraper: myfile.py output_loader.py -e py
+python main.py hide my_script.py loader.py --extension py
 ```
 
-### Batch Scanning
+##### 8. Bug Bounty Target Extractor
+Downloads and processes ProjectDiscovery's Chaos dataset to extract a list of bug bounty targets.
+
+**Usage:**
+```bash
+python main.py bounty --directory my_targets --output targets.txt
+```
+
+### Advanced Usage
+
+##### Batch Scanning
 Scan multiple targets from a file:
 
 ```bash
@@ -141,15 +132,15 @@ Scan multiple targets from a file:
 echo "https://example.com" > targets.txt
 echo "https://test.com" >> targets.txt
 
-# Run batch scan
-python -m inc.scanner targets.txt
+# Run a batch scan
+python main.py scan targets.txt
 ```
 
-### Wildcard Domain Scanning
+##### Wildcard Domain Scanning
 Scan all subdomains of a domain:
 
 ```bash
-python -m inc.scanner "*.example.com"
+python main.py scan "*.example.com"
 ```
 
 ## Features

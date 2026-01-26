@@ -2,6 +2,7 @@ import requests
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urlparse
 from tqdm import tqdm
+import argparse
 
 
 class HackerTools:
@@ -11,7 +12,6 @@ class HackerTools:
 
     def __init__(self):
         self.scraped_links = set()
-        print("[+] Web Scraper initialized.")
 
     def scrape_links(self, url: str):
         """
@@ -73,13 +73,24 @@ class HackerTools:
         print("\n[+] Web scraping completed.")
 
 
-# This part is for running the script as a standalone tool if needed.
-if __name__ == "__main__":
-    import sys
+def add_arguments(parser: argparse.ArgumentParser):
+    """Adds scraper tool arguments to the parser."""
+    parser.add_argument("target", help="URL to scrape")
 
-    if len(sys.argv) > 1:
-        target_url = sys.argv[1]
-        scraper = HackerTools()
-        scraper.scrape_links(target_url)
-    else:
-        print("Please provide a URL to scrape. Example: python scraper.py https://example.com")
+
+def run(args: argparse.Namespace):
+    """Runs the web scraper tool."""
+    scraper = HackerTools()
+    scraper.scrape_links(args.target)
+
+
+def main():
+    """Main entry point for standalone execution."""
+    parser = argparse.ArgumentParser(description="A simple web scraping tool to extract links from a given URL.")
+    add_arguments(parser)
+    args = parser.parse_args()
+    run(args)
+
+
+if __name__ == "__main__":
+    main()

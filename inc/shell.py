@@ -2,19 +2,17 @@ import argparse
 import socket
 import sys
 
-class shell:
+class Shell:
     """
-    Een eenvoudige shell om te luisteren naar een externe verbinding.
+    A simple shell to listen for a remote connection.
     """
 
     def __init__(self, host, port):
         self.host = host
         self.port = port
         self.master = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-
         try:
             print(f"[*] Starting shell listener on {self.host}:{self.port}...")
-            # De bind() methode wordt nu correct aangeroepen op het master socket object
             self.master.bind((self.host, self.port))
             self.master.listen(1)
             print("[+] Listening for incoming connections...")
@@ -26,7 +24,7 @@ class shell:
 
     def interactive_shell(self):
         """
-        Verwerkt de interactieve command-line-loop.
+        Handles the interactive command-line loop.
         """
         while True:
             try:
@@ -56,28 +54,33 @@ class shell:
         self.slave.close()
         self.master.close()
 
-def main():
+def add_arguments(parser: argparse.ArgumentParser):
     """
-    Hoofdfunctie om argumenten te parseren en de shell te starten.
+    Adds shell listener tool arguments to the parser.
     """
-    parser = argparse.ArgumentParser(
-        description="Een tool die luistert naar een externe shell"
-    )
     parser.add_argument('-ip', '--ip',
                         type=str,
                         required=True,
-                        help="Hostadres waarop de shell moet luisteren"
+                        help="Host address for the shell to listen to"
                         )
     parser.add_argument('-p', '--port',
                         type=int,
                         required=True,
-                        help="Poortnummer waarop de shell moet luisteren")
+                        help="Port number for the shell to listen to")
 
-    args = parser.parse_args()
 
-    # De shell klasse wordt nu correct geïnstantieerd en de interactieve shell wordt gestart.
-    shell_instance = shell(args.ip, args.port)
+def run(args: argparse.Namespace):
+    """Runs the shell listener tool."""
+    shell_instance = Shell(args.ip, args.port)
     shell_instance.interactive_shell()
+
+
+def main():
+    """Main function to parse arguments and start the shell."""
+    parser = argparse.ArgumentParser(description="A tool that listens for a remote shell")
+    add_arguments(parser)
+    args = parser.parse_args()
+    run(args)
 
 
 if __name__ == "__main__":

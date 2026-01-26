@@ -5,14 +5,13 @@ import json
 import re
 
 
-class finder:
+class Finder:
     """
     A tool to find subdomains for a given root domain using Certificate Transparency logs (crt.sh).
     """
 
     def __init__(self):
         self.crtsh_url = "https://crt.sh/?q=%25.{domain}&output=json"
-        print("[+] SubdomainFinder initialized.")
 
     def _extract_domains_from_crtsh_json(self, json_data, root_domain):
         """
@@ -65,14 +64,12 @@ class finder:
         :return: A list of unique subdomains, or None if an error occurs.
         """
 
-        domain = self.sanitize_domain(domain)
-        if not domain:
-            print("[-] Error: No domain provided for subdomain lookup.")
+        sanitized_domain = self.sanitize_domain(domain)
+        if not sanitized_domain:
+            print("[-] Error: Invalid domain provided for subdomain lookup.")
             return None
 
-
-        lookup_url = self.crtsh_url.format(domain=domain)
-        print(f"[*] Querying crt.sh for subdomains of: {domain}...")
+        lookup_url = self.crtsh_url.format(domain=sanitized_domain)
 
         try:
             response = requests.get(lookup_url, timeout=35)
@@ -80,21 +77,13 @@ class finder:
 
             json_data = response.json()
 
-            subdomains = self._extract_domains_from_crtsh_json(json_data, domain)
-            # Filter out the root domain itself (e.g., example.com)
-            only_subs = [d for d in subdomains if d != domain]
-
-            if not only_subs:
-                print(f"[-] No subdomains found for {domain} via crt.sh.")
-            else:
-                print(f"[+] Found {len(subdomains)} unique subdomains for {domain}:")
-                for sub in subdomains:
-                    print(f"    - {sub}")
+            subdomains = self._extract_domains_from_crtsh_json(json_data, sanitized_domain)
+            only_subs = [d for d in subdomains if d != sanitized_domain]
 
             return only_subs
 
         except requests.exceptions.Timeout:
-            print(f"[-] Error: Request to crt.sh timed out after 15 seconds.")
+            print(f"[-] Error: Request to crt.sh timed out after 35 seconds.")
             return None
         except requests.exceptions.HTTPError as e:
             print(f"[-] HTTP Error accessing crt.sh: {e}")
@@ -111,12 +100,8 @@ class finder:
             return None
 
 
-# Main execution block
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        description='Find subdomains for a given domain using Certificate Transparency logs (crt.sh).',
-        formatter_class=argparse.RawTextHelpFormatter
-    )
+def add_arguments(parser: argparse.ArgumentParser):
+    """Adds finder tool arguments to the parser."""
     parser.add_argument(
         '-d', '--domain',
         type=str,
@@ -124,7 +109,34 @@ if __name__ == "__main__":
         help='The root domain to find subdomains for (e.g., example.com)'
     )
 
-    args = parser.parse_args()
 
-    finder = finder()
-    finder.find_subdomains(args.domain)
+def run(args: argparse.Namespace):
+    """Runs the subdomain finder tool."""
+    finder_instance = Finder()
+    print(f"[*] Querying crt.sh for subdomains of: {args.domain}...")
+    subdomains = finder_instance.find_subdomains(args.domain)
+
+    if subdomains is None:
+        # An error occurred and was printed by the find_subdomains method.
+        return
+
+    if not subdomains:
+        print(f"[-] No subdomains found for {args.domain} via crt.sh.")
+    else:
+        print(f"[+] Found {len(subdomains)} unique subdomains for {args.domain}:")
+        for sub in subdomains:
+            print(f"    - {sub}")
+
+def main():
+    """Main entry point for standalone execution."""
+    parser = argparse.ArgumentParser(
+        description='Find subdomains for a given domain using Certificate Transparency logs (crt.sh).',
+        formatter_class=argparse.RawTextHelpFormatter
+    )
+    add_arguments(parser)
+    args = parser.parse_args()
+    run(args)
+
+
+if __name__ == "__main__":
+    main()

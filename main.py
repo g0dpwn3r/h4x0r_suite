@@ -1,8 +1,6 @@
 import os
 import sys
-import shlex
 import argparse
-
 
 # Check if the script is running inside a PyInstaller bundle
 # This allows it to find the bundled 'inc' directory
@@ -25,229 +23,82 @@ setup_paths()
 
 # Now, import all the necessary modules from the 'inc' directory
 try:
-    import scanner
-    import enhanced_scanner
-    import finder
-    from bugbounty import ChaosDataExtractor
-    from hidder import FileEncryptor
-    from lookup import WhoisLookupTool
-    from shell import shell
-    from scraper import HackerTools
+    from inc import scanner
+    from inc import enhanced_scanner
+    from inc import finder
+    from inc import hidder
+    from inc import lookup
+    from inc import shell
+    from inc import scraper
+    from inc import bugbounty
 except ImportError as e:
     print(
         f"Error: Could not import a necessary module from the 'inc' directory. Make sure the files are correctly placed.")
     print(e)
     sys.exit(1)
 
+def main():
+    parser = argparse.ArgumentParser(
+        description="H4x0r Suite - A collection of educational cybersecurity tools.\nRun 'python main.py <tool> -h' for help on a specific tool.",
+        formatter_class=argparse.RawTextHelpFormatter
+    )
+    subparsers = parser.add_subparsers(dest='tool', help='Available tools', required=True)
 
-def clear_screen():
-    """Clears the terminal screen."""
-    os.system('cls' if os.name == 'nt' else 'clear')
+    # --- 1. Web Scraper ---
+    scraper_parser = subparsers.add_parser('scrape', help='Extract links from a website.')
+    scraper.add_arguments(scraper_parser)
+    scraper_parser.set_defaults(func=scraper.run)
 
+    # --- 2. Basic Scanner ---
+    scanner_parser = subparsers.add_parser('scan', help='Run the basic vulnerability scanner.')
+    scanner_parser.add_argument('scanner_args', nargs=argparse.REMAINDER, help='Arguments for the basic scanner (e.g., example.com --full-port-scan)')
+    scanner_parser.set_defaults(func=lambda args: scanner.main_from_main(args.scanner_args))
 
-def create_menu_header():
-    """Prints the header for the main menu."""
-    header = r"""
-  _  _  _  _  _  _  _
- | || || || || || || |
- |_||_||_||_||_||_||_|
- | || || || || || || |
- |_||_||_||_||_||_||_|
- | || || || || || || |
- |_||_||_||_||_||_||_|
+    # --- 3. Enhanced Scanner ---
+    enhanced_scanner_parser = subparsers.add_parser('escan', help='Run the enhanced vulnerability scanner.')
+    enhanced_scanner_parser.add_argument('escanner_args', nargs=argparse.REMAINDER, help='Arguments for the enhanced scanner (e.g., example.com --threads 20)')
+    enhanced_scanner_parser.set_defaults(func=lambda args: enhanced_scanner.main_from_main(args.escanner_args))
 
-"""
-    print(header)
+    # --- 4. Whois Lookup ---
+    lookup_parser = subparsers.add_parser('lookup', help='Retrieve domain registration information.')
+    lookup.add_arguments(lookup_parser)
+    lookup_parser.set_defaults(func=lookup.run)
 
+    # --- 5. Shell Listener ---
+    shell_parser = subparsers.add_parser('shell', help='Start a reverse shell listener.')
+    shell.add_arguments(shell_parser)
+    shell_parser.set_defaults(func=shell.run)
 
-def run_script(script_name, args_list):
-    """
-    Voert een specifiek script uit met meegeleverde argumenten,
-    gebaseerd op de naam van het script.
-    """
-    print(f"\n[*] Bezig met uitvoeren van {script_name} met argumenten: {' '.join(args_list)}")
+    # --- 6. Subdomain Finder ---
+    finder_parser = subparsers.add_parser('find', help='Find subdomains for a domain.')
+    finder.add_arguments(finder_parser)
+    finder_parser.set_defaults(func=finder.run)
+
+    # --- 7. File Hidder ---
+    hidder_parser = subparsers.add_parser('hide', help='Encrypt a file and generate a loader.')
+    hidder.add_arguments(hidder_parser)
+    hidder_parser.set_defaults(func=hidder.run)
+
+    # --- 8. Bug Bounty Data Extractor ---
+    bounty_parser = subparsers.add_parser('bounty', help='Extract bug bounty targets from Chaos dataset.')
+    bugbounty.add_arguments(bounty_parser)
+    bounty_parser.set_defaults(func=bugbounty.run)
+
+    if len(sys.argv) == 1:
+        parser.print_help(sys.stderr)
+        sys.exit(1)
+
     try:
-        # Hier worden alle scripts gecentraliseerd
-        if script_name == "scanner.py":
-            scanner.main_from_main(args_list)
-        elif script_name == "enhanced_scanner.py":
-            enhanced_scanner.main_from_main(args_list)
-        elif script_name == "scraper.py":
-            parser = argparse.ArgumentParser(description="Web Scraper")
-            parser.add_argument("target", help="URL om te scrapen")
-            args = parser.parse_args(args_list)
-            scraper = HackerTools()
-            scraper.scrape_links(args.target)
-            scraper.display_results()
-        elif script_name == "lookup.py":
-            parser = argparse.ArgumentParser(description="Whois Lookup Tool")
-            parser.add_argument("target", help="URL of domein om op te zoeken")
-            args = parser.parse_args(args_list)
-            lookup_tool = WhoisLookupTool()
-            lookup_tool.whois_lookup(args.target)
-        elif script_name == "shell.py":
-            parser = argparse.ArgumentParser(
-                description="A tool that listens for a remote shell"
-            )
-            parser.add_argument('-ip', '--ip',
-                                type=str,
-                                required=True,
-                                help="Host address for the shell to listen to"
-                                )
-            parser.add_argument('-p', '--port',
-                                type=int,
-                                required=True,
-                                help="Port number for the shell to listen to")
-
-            args = parser.parse_args(args_list)
-            if hasattr(args, 'ip') and hasattr(args, 'port'):
-                shell_instance = shell(args.ip, args.port)
-                shell_instance.bind()
-            else:
-                print("[!] Failed to parse arguments. 'ip' or 'port' attributes missing.")
-                sys.exit(1)
-        elif script_name == "finder.py":
-            parser = argparse.ArgumentParser(description="Finder find subdomains")
-            parser.add_argument("-d", "--domain", help="Finder domain")
-            args = parser.parse_args(args_list)
-            f = finder.finder()
-            f.find_subdomains(args.domain)
-
-        elif script_name == "hidder.py":
-            parser = argparse.ArgumentParser(description="Encrypt a file with Blowfish and generate a Python loader.")
-            parser.add_argument("file_path", help="Path to the file to encrypt")
-            parser.add_argument("output_loader", help="Path to output the Python loader script")
-            parser.add_argument("-e", "--extension", help="File extension to use when extracting (e.g., exe, py, sh)",
-                                required=False)
-            parser.add_argument("--key", help="Blowfish key (hex string, max 56 bytes)", required=False)
-
-            args = parser.parse_args(args_list)
-
-            if args.key:
-                try:
-                    key = bytes.fromhex(args.key)
-                except ValueError:
-                    print("Invalid hex key format.")
-                    sys.exit(1)
-            else:
-                # Use random key for security
-                from Crypto.Random import get_random_bytes
-                key = get_random_bytes(16)
-
-            if args.extension:
-                extension = args.extension.lstrip(".")
-            else:
-                _, ext = os.path.splitext(args.file_path)
-                extension = ext.lstrip(".") or "bin"
-
-            encryptor = FileEncryptor(key)
-            encoded = encryptor.encrypt_and_encode(args.file_path)
-            encryptor.generate_loader(encoded, extension, args.output_loader)
-            print(f"Loader generated at {args.output_loader}")
+        args = parser.parse_args()
+        # Execute the function associated with the chosen sub-command
+        args.func(args)
     except Exception as e:
-        print(f"\nEr is een fout opgetreden tijdens de uitvoering van het script: {e}")
-
-    print("\n[+] Scriptuitvoering voltooid. Keert terug naar het hoofdmenu.")
-    input("Druk op Enter om verder te gaan...")
-
-
-def create_main_menu():
-    """
-    Presents the main menu and handles user input.
-    """
-    clear_screen()
-    create_menu_header()
-
-    print("Choose a tool to run:")
-    menu_options = [
-        "0. Exit",
-        "1. Web Scraper",
-        "2. Vulnerability Scanner (Basic)",
-        "3. Enhanced Vulnerability Scanner",
-        "4. Whois lookup",
-        "5. Start a shell",
-        "6. Subdomain Finder",
-        "7. Hidder tools"
-    ]
-    for option in menu_options:
-        print(f"  {option}")
-
-    while True:
-        try:
-            choice = input("\nEnter your choice (0-7): >? ")
-            choice = int(choice)
-
-            if choice == 0:
-                print("[*] Exiting H4x0r Suite. Goodbye!")
-                sys.exit(0)
-
-            elif choice == 1:
-                print("\n[*] Starting Web Scraper...")
-                target = input("Enter the URL to scrape: >? ")
-                scraper = HackerTools()
-                scraper.scrape_links(target)
-                scraper.display_results()
-
-            elif choice == 2:
-                print("\n[*] Starting Basic Vulnerability Scanner...")
-                print(" - To scan a single target, enter the URL.")
-                print(" - To scan a file, enter the file path (e.g., targets.txt).")
-                print(" - Optional arguments: --full-port-scan, --output, --cve-db")
-                args_input = input("Enter arguments for the scanner: >? ")
-                args_list = shlex.split(args_input)
-                run_script("scanner.py", args_list)
-
-            elif choice == 3:
-                print("\n[*] Starting Enhanced Vulnerability Scanner...")
-                print(" - To run a full scan on a target, enter the URL.")
-                print(" - To scan a file, enter the file path (e.g., targets.txt).")
-                print(" - Optional arguments: --threads, --dirs-only, --nuclei-only, --cve-db")
-                args_input = input("Enter arguments for the scanner: >? ")
-                args_list = shlex.split(args_input)
-                run_script("enhanced_scanner.py", args_list)
-
-            elif choice == 4:
-                print("Lookup Tool")
-                print("Find whois info")
-                print("arguments are -t --target")
-                args_input = input("Enter arguments for the scanner: >? ")
-                args_list = shlex.split(args_input)
-                run_script("lookup.py", args_list)
-
-            elif choice == 5:
-                print("Open a shell with me")
-                print("Arguments are -ip target address -p target port")
-                args_input = input("Enter arguments for the shell: >? ")
-                args_list = shlex.split(args_input)
-                run_script("shell.py", args_list)
-
-            elif choice == 6:
-                print("\n[*] Starting Subdomain Finder...")
-                print("The arguments are -d --domain <domainname>")
-                args_input = input("Enter arguments for the scanner: >? ")
-                args_list = shlex.split(args_input)
-                run_script("finder.py", args_list)
-
-            elif choice == 7:
-                print("Hider hides your files and viruses")
-                print("file_path <file_path> output_loader <output file> -e --extension <file extension> --key <blowfishkey>")
-                args_input = input("Enter arguments for the scraper: >? ")
-                args_list = shlex.split(args_input)
-                run_script("hidder.py", args_list)
-            else:
-                print("\n[!] Invalid choice. Please enter a number between 0 and 7.")
-                continue
-
-        except ValueError:
-            print("\n[!] Invalid input. Please enter a number.")
-        except KeyboardInterrupt:
-            print("\n\n[*] Operation cancelled by user. Returning to main menu.")
-            create_main_menu()
-
+        print(f"\nAn error occurred: {e}", file=sys.stderr)
+        sys.exit(1)
 
 if __name__ == "__main__":
     try:
-        create_main_menu()
+        main()
     except KeyboardInterrupt:
         print("\n\n[*] Exiting H4x0r Suite. Goodbye!")
         sys.exit(0)

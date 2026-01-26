@@ -187,33 +187,39 @@ class ChaosDataExtractor:
         self._process_extracted_data()
 
 
-# --- Command Line Argument Parsing and Main Execution ---
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(
-        description='Extracts domain names and IP addresses from ProjectDiscovery Chaos dataset.',
-        formatter_class=argparse.RawTextHelpFormatter
-    )
+def add_arguments(parser: argparse.ArgumentParser):
+    """Adds bug bounty tool arguments to the parser."""
     parser.add_argument(
         '-d', '--directory',
-        default='output',
-        help='Specify an output directory [Default: ./output]'
+        default=config.Config.BUGBOUNTY_OUTPUT_DIR,
+        help=f'Specify an output directory [Default: {config.Config.BUGBOUNTY_OUTPUT_DIR}]'
     )
     parser.add_argument(
         '-o', '--output',
-        default='all_targets.txt',  # Changed default output filename
+        default='all_targets.txt',
         help='Specify an output file name [Default: all_targets.txt]'
     )
     parser.add_argument(
         '-c', '--processes',
-        default=30,
+        default=config.Config.BUGBOUNTY_PROCESSES,
         type=int,
-        help='Specify number of processes for faster extraction [Default: 30]'
+        help=f'Specify number of processes for faster extraction [Default: {config.Config.BUGBOUNTY_PROCESSES}]'
     )
-    args = parser.parse_args()
 
+def run(args: argparse.Namespace):
+    """Runs the bug bounty data extractor."""
     extractor = ChaosDataExtractor(
         output_directory=args.directory,
         output_filename=args.output,
         processes=args.processes
     )
     extractor.run()
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(
+        description='Extracts domain names and IP addresses from ProjectDiscovery Chaos dataset.',
+        formatter_class=argparse.RawTextHelpFormatter
+    )
+    add_arguments(parser)
+    args = parser.parse_args()
+    run(args)
